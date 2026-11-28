@@ -389,5 +389,38 @@ RSpec.describe Suma::TermExtractor do
         expect(notes).not_to include("tech:Outer_arm.middle_kind")
       end
     end
+
+    describe "non-entity declaration concepts (iso-10303#848)" do
+      let(:decl_manifest_file) do
+        File.expand_path("../fixtures/extract_terms/schemas-chain.yml", __dir__)
+      end
+
+      def all_concept_ids
+        described_class
+          .new(decl_manifest_file, test_output_path,
+               urn: "urn:iso:std:iso:10303:-2:ed-2:en")
+          .call.flat_map(&:managed_concepts)
+      end
+
+      def concept_for(id)
+        found = all_concept_ids.find { |c| c.data.id == id }
+        expect(found).not_to be_nil
+        found
+      end
+
+      it "emits a concept for a type and a function" do
+        type_concept = concept_for("Middle_arm.middle_kind")
+        function_concept = concept_for("Middle_arm.middle_count")
+
+        aggregate_failures do
+          expect(type_concept.localization("eng").data.definition.first.content)
+            .to include("Type that represents the middle kind.")
+          expect(function_concept.localization("eng").data.definition.first.content)
+            .to include("Function that represents the middle count.")
+          expect(function_concept.localization("eng").data.notes.first.content)
+            .to include("middle count returns the length")
+        end
+      end
+    end
   end
 end

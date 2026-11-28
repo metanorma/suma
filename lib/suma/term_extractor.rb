@@ -110,36 +110,59 @@ module Suma
 
       Glossarist::ManagedConceptCollection.new.tap do |collection|
         # expressir leaves collection attributes nil when the clause is
-        # absent; guard every walk over parsed-model collections.
-        Array(schema.entities).each do |entity|
-          managed_data = build_managed_data(schema, entity, section_ref,
-                                            classification)
-
-          managed_concept = Glossarist::V3::ManagedConcept.new.tap do |concept|
-            concept.id = managed_data.id
-            concept.uuid = Glossarist::Utilities::UUID.uuid_v5(
-              Glossarist::Utilities::UUID::OID_NAMESPACE,
-              managed_data.id,
-            )
-            concept.data = managed_data
-            concept.schema_version = "v3"
+        # absent; guard every walk over parsed-model collections. The
+        # citable surface is every named declaration, not only entities:
+        # schema remarks cite types, functions and rules exactly like
+        # entities, and a concept set without them leaves those
+        # citations without an anchor to resolve to (iso-10303#848: the
+        # part2 build carried 27 dead type citations over 191 total).
+        Array(schema.entities).each do |declaration|
+          store_declaration_concept(collection, schema, declaration,
+                                    :entity, section_ref, classification)
+        end
+        {
+          types: :type,
+          functions: :function,
+          rules: :rule,
+        }.each do |collection_attr, kind|
+          Array(schema.public_send(collection_attr)).each do |declaration|
+            store_declaration_concept(collection, schema, declaration, kind,
+                                      section_ref, classification)
           end
-
-          collection.store(managed_concept)
         end
       end
     end
 
-    def build_managed_data(schema, entity, section_ref, classification)
+    def store_declaration_concept(collection, schema, declaration, kind,
+                                  section_ref, classification)
+      managed_data = build_managed_data(schema, declaration, kind,
+                                        section_ref, classification)
+
+      managed_concept = Glossarist::V3::ManagedConcept.new.tap do |concept|
+        concept.id = managed_data.id
+        concept.uuid = Glossarist::Utilities::UUID.uuid_v5(
+          Glossarist::Utilities::UUID::OID_NAMESPACE,
+          managed_data.id,
+        )
+        concept.data = managed_data
+        concept.schema_version = "v3"
+      end
+
+      collection.store(managed_concept)
+    end
+
+    def build_managed_data(schema, declaration, kind, section_ref,
+                           classification)
       Glossarist::V3::ManagedConceptData.new.tap do |data|
-        data.id = "#{schema.id}.#{entity.id}"
+        data.id = "#{schema.id}.#{declaration.id}"
         data.localized_concepts = {}
 
         @language_codes.each do |language|
-          localized_id = localized_concept_id(schema, entity, language)
+          localized_id = localized_concept_id(schema, declaration, language)
           localized = build_localized_concept(
             schema: schema,
-            entity: entity,
+            entity: declaration,
+            kind: kind,
             language: language,
             uuid: localized_id,
             classification: classification,
@@ -159,13 +182,14 @@ module Suma
       )
     end
 
-    def build_localized_concept(schema:, entity:, language:, uuid:,
+    def build_localized_concept(schema:, entity:, kind:, language:, uuid:,
                                 classification:)
       schema_domain = classification.domain_for(schema.id)
 
       localized_concept_data = Glossarist::V3::ConceptData.new.tap do |data|
         data.terms = get_entity_terms(entity)
-        data.definition = get_entity_definitions(entity, schema, classification)
+        data.definition =
+          get_entity_definitions(entity, schema, classification, kind)
         data.language_code = language
         data.domain = schema_domain
         data.sources = [build_source_ref(schema, entity)]
@@ -293,8 +317,9 @@ module Suma
       ]
     end
 
-    def get_entity_definitions(entity, schema, classification)
-      definition = generate_entity_definition(entity, schema, classification)
+    def get_entity_definitions(entity, schema, classification, kind = :entity)
+      definition = generate_entity_definition(entity, schema, classification,
+                                              kind)
       [Glossarist::V3::DetailedDefinition.new(content: definition)]
     end
 
@@ -302,8 +327,12 @@ module Suma
       entity_id.downcase.gsub("_", " ")
     end
 
-    def generate_entity_definition(entity, schema, classification)
+    def generate_entity_definition(entity, schema, classification,
+                                   kind = :entity)
       return "" if entity.nil?
+
+      return generate_declaration_definition(entity, kind) if
+        kind != :entity
 
       entity_type = urn_mention(
         term_urn(classification.entity_term),
@@ -330,6 +359,16 @@ module Suma
           "that represents the " \
           "#{entity_name_to_text(entity.id)} #{entity_ref}"
       end
+    end
+
+    # Non-entity declarations (types, functions, rules) carry the same
+    # citation surface as entities; their definitions keep the generic
+    # shape - no subtype clause, no profile entity term, no urn
+    # reference (the express-language term set covers entities).
+    def generate_declaration_definition(declaration, kind)
+      kind_word = kind.to_s
+      "#{kind_word.capitalize} that represents the " \
+        "#{entity_name_to_text(declaration.id)}."
     end
 
     # The citation for a supertype named in +schema+: qualified with the
