@@ -7,4 +7,12 @@ USE FROM Other_arm;
 TYPE middle_kind = STRING;
 END_TYPE;
 
+FUNCTION middle_count(input: STRING): INTEGER;
+  middle_count := LENGTH(input);
+END_FUNCTION;
+
+(*"Middle_arm.middle_count"
+The middle count returns the length of the input.
+*)
+
 END_SCHEMA;
