@@ -232,11 +232,21 @@ module Suma
     # pipeline qualifies source names with the citing schema regardless
     # of the true declarer, so a citation naming a declaration the
     # qualifier only imports mis-cites its owner (iso-10303#835: 2,489
-    # distinct undefined targets on the part2 build). The interface
-    # closure re-qualifies with the declaring schema when it proves one;
-    # a ref the closure cannot resolve stays as written and the
-    # render-time gate counts it honestly (WG 12 position, iso-10303
-    # #848 - no guessed owners).
+    # distinct undefined targets on the part2 build). Three repairs
+    # apply, each verified before it fires:
+    #
+    # - the qualifier canonicalizes against the manifest's schema ids
+    #   case-insensitively (WG 12 sources spell the same schema both
+    #   ways; the rendered anchors carry the canonical id only);
+    # - the interface closure re-qualifies with the declaring schema
+    #   when it proves one;
+    # - an attribute tail drops to its declared entity - the anchors
+    #   the rendered document carries are concept anchors, so an
+    #   attribute-level target can never resolve; the entity anchor is
+    #   the declared parent and carries the attribute in its concept
+    #   (iso-10303#848: 95 of the 191 residual targets). A ref the
+    #   closure cannot resolve stays as written and the render-time
+    #   gate counts it honestly (WG 12 position - no guessed owners).
     def citation_ref(full_ref)
       parts = full_ref.split(".")
       return full_ref if parts.length < 2
@@ -247,7 +257,10 @@ module Suma
       owner = declaring_schema_id(schema, parts[1])
       return full_ref unless owner
 
-      [owner, *parts[1..]].join(".")
+      # The concept anchors key on the entity alone; an attribute tail
+      # names no anchor the document renders, and the entity concept
+      # carries the attribute in its definition.
+      [owner, parts[1]].join(".")
     end
 
     def get_section_ref(schema)
@@ -493,15 +506,33 @@ module Suma
       @loaded_schemas ||= {}
       return @loaded_schemas[id] if @loaded_schemas.key?(id)
 
-      path = schema_manifest_paths[id]
+      path = manifest_path_for(id)
       @loaded_schemas[id] =
         path && Expressir::Express::Parser.from_file(path)&.schemas&.first
+    end
+
+    # The manifest path for +id+: exact match first, then
+    # case-insensitive (WG 12 sources spell the same schema both ways,
+    # iso-10303#848).
+    def manifest_path_for(id)
+      schema_manifest_paths[id] ||
+        schema_manifest_paths[canonical_schema_id(id)]
     end
 
     def schema_manifest_paths
       @schema_manifest_paths ||=
         Expressir::SchemaManifest.from_file(@schema_manifest_file).schemas
           .to_h { |entry| [entry.id, entry.path] }
+    end
+
+    # The manifest's canonical spelling for +id+, matched
+    # case-insensitively: WG 12 sources spell the same schema both ways
+    # (`Product_property_definition_schema` and the lowercase form sit
+    # in the same file), and the rendered anchors carry the canonical
+    # id only (iso-10303#848). nil when no manifest id matches.
+    def canonical_schema_id(id)
+      lowered = id.downcase
+      schema_manifest_paths.keys.find { |known| known.downcase == lowered }
     end
 
     # The imported declaration's name as written in the USE FROM list:

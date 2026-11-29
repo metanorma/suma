@@ -371,13 +371,50 @@ RSpec.describe Suma::TermExtractor do
         expect(notes).not_to include("tech:Outer_arm.deep_thing")
       end
 
-      it "re-qualifies attribute-tail xrefs and leaves unresolvable " \
-         "ones as written" do
+      it "drops attribute tails to their declared entity and leaves " \
+         "unresolvable ones as written" do
         notes = outer_note
-        expect(notes).to include("tech:Deep_arm.deep_thing.name,")
+        # The rendered document carries concept anchors only: an
+        # attribute tail names no anchor, so the citation resolves to
+        # the declared parent entity (iso-10303#848).
+        expect(notes).to include("tech:Deep_arm.deep_thing,")
+        expect(notes).not_to include("tech:Deep_arm.deep_thing.name,")
         # nosuch_thing has no declarer anywhere in the closure: the
         # citation stays as written for the render-time gate to count.
         expect(notes).to include("tech:Outer_arm.nosuch_thing,")
+      end
+
+      it "canonicalizes case-variant schema qualifiers" do
+        # The fixture source spells the citing schema `Outer_arm`; WG 12
+        # sources spell the same schema both ways. The qualifier
+        # canonicalizes against the manifest before the closure walks,
+        # and the emitted citation carries the canonical owner.
+        outer = File.read(
+          File.expand_path(
+            "../fixtures/extract_terms/modules/chain/outer_arm.exp", __dir__
+          ),
+        )
+        File.write(
+          File.expand_path(
+            "../fixtures/extract_terms/modules/chain/outer_arm.exp", __dir__
+          ),
+          outer.gsub("express:Outer_arm.deep_thing",
+                     "express:OUTER_ARM.deep_thing"),
+        )
+
+        begin
+          notes = outer_note
+          expect(notes).to include("tech:Deep_arm.deep_thing,")
+          expect(notes).not_to include("tech:OUTER_ARM.deep_thing")
+        ensure
+          File.write(
+            File.expand_path(
+              "../fixtures/extract_terms/modules/chain/outer_arm.exp",
+              __dir__,
+            ),
+            outer,
+          )
+        end
       end
 
       it "resolves a type-named xref through the closure" do
