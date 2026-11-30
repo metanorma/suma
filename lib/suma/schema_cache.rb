@@ -80,14 +80,25 @@ module Suma
       path
     end
 
+    # Presence probe without materializing the model: true when a parsed
+    # repository for +source+ is already in the store.
+    def parsed_cached?(source)
+      File.file?(parsed_entry_path(source))
+    end
+
+    # Where the parsed repository for +source+ is stored. Read-only
+    # path math; exposed so entries can be inspected without
+    # materializing the model.
+    def parsed_entry_path(source)
+      File.join(@directory, parsed_key(source))
+    end
+
+    def persistent? = true
+
     private
 
     def entry_path(source, annotations:)
       File.join(@directory, key(source, annotations: annotations))
-    end
-
-    def parsed_entry_path(source)
-      File.join(@directory, parsed_key(source))
     end
 
     def key(source, annotations:)
