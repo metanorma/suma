@@ -38,6 +38,7 @@ module Suma
 
         process_schemas(entry.schema_config.schemas, SchemaTemplate::Document)
       end
+      SchemaBatchLoader.new(@schemas.values, @cache).warm
     end
 
     def compile
