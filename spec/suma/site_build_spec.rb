@@ -104,4 +104,29 @@ RSpec.describe Suma::SiteBuild do
     expect(changed).not_to eq(key)
     expect(key).to match(/\A[0-9a-f]{64}\z/)
   end
+
+  # The fast path replaces per-file Pathname allocations that dominated
+  # the build's allocation profile; results must stay byte-identical
+  # with the Pathname computation for the shapes the callers pass.
+  describe ".relative_to" do
+    let(:builder) do
+      described_class.new(root: "/site", output_directory: "/site/_site")
+    end
+
+    it "resolves files under the root without the prefix" do
+      expect(builder.relative_to("/site/documents/x/y.adoc", "/site"))
+        .to eq("documents/x/y.adoc")
+    end
+
+    it "resolves files under the output directory" do
+      expect(builder.relative_to("/site/_site/a/b.html", "/site/_site"))
+        .to eq("a/b.html")
+    end
+
+    it "keeps the Pathname semantics for paths outside the base" do
+      expect(builder.relative_to("/elsewhere/f.adoc", "/site/_site"))
+        .to eq(Pathname.new("/elsewhere/f.adoc")
+          .relative_path_from(Pathname.new("/site/_site")).to_s)
+    end
+  end
 end
