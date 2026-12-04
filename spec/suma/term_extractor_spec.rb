@@ -342,5 +342,122 @@ RSpec.describe Suma::TermExtractor do
         expect(content).to include("tech:Decl_arm.Holder")
       end
     end
+
+    describe "note xref re-qualification (iso-10303#848)" do
+      let(:note_manifest_file) do
+        File.expand_path("../fixtures/extract_terms/schemas-chain.yml", __dir__)
+      end
+
+      def concept_with_id(id)
+        described_class
+          .new(note_manifest_file, test_output_path,
+               urn: "urn:iso:std:iso:10303:-2:ed-2:en")
+          .call.flat_map(&:managed_concepts)
+          .find { |c| c.data.id == id }
+      end
+
+      def outer_note
+        concept = concept_with_id("Outer_arm.outer_thing")
+        expect(concept).not_to be_nil
+        concept.localization("eng").data.notes.map(&:content).join(" ")
+      end
+
+      it "re-qualifies a note xref the citing schema only imports" do
+        notes = outer_note
+        # deep_thing sits two bare USE FROMs away; the note citation must
+        # name the declaring schema like the definition-side supertype
+        # citations already do.
+        expect(notes).to include("tech:Deep_arm.deep_thing,")
+        expect(notes).not_to include("tech:Outer_arm.deep_thing")
+      end
+
+      it "drops attribute tails to their declared entity and leaves " \
+         "unresolvable ones as written" do
+        notes = outer_note
+        # The rendered document carries concept anchors only: an
+        # attribute tail names no anchor, so the citation resolves to
+        # the declared parent entity (iso-10303#848).
+        expect(notes).to include("tech:Deep_arm.deep_thing,")
+        expect(notes).not_to include("tech:Deep_arm.deep_thing.name,")
+        # nosuch_thing has no declarer anywhere in the closure: the
+        # citation stays as written for the render-time gate to count.
+        expect(notes).to include("tech:Outer_arm.nosuch_thing,")
+      end
+
+      it "canonicalizes case-variant schema qualifiers" do
+        # The fixture source spells the citing schema `Outer_arm`; WG 12
+        # sources spell the same schema both ways. The qualifier
+        # canonicalizes against the manifest before the closure walks,
+        # and the emitted citation carries the canonical owner.
+        outer = File.read(
+          File.expand_path(
+            "../fixtures/extract_terms/modules/chain/outer_arm.exp", __dir__
+          ),
+        )
+        File.write(
+          File.expand_path(
+            "../fixtures/extract_terms/modules/chain/outer_arm.exp", __dir__
+          ),
+          outer.gsub("express:Outer_arm.deep_thing",
+                     "express:OUTER_ARM.deep_thing"),
+        )
+
+        begin
+          notes = outer_note
+          expect(notes).to include("tech:Deep_arm.deep_thing,")
+          expect(notes).not_to include("tech:OUTER_ARM.deep_thing")
+        ensure
+          File.write(
+            File.expand_path(
+              "../fixtures/extract_terms/modules/chain/outer_arm.exp",
+              __dir__,
+            ),
+            outer,
+          )
+        end
+      end
+
+      it "resolves a type-named xref through the closure" do
+        # middle_kind is a TYPE (not an entity) declared in Middle_arm,
+        # one bare USE FROM away: the declared-element check must cover
+        # every declaration kind the remarks cite.
+        notes = outer_note
+        expect(notes).to include("tech:Middle_arm.middle_kind,")
+        expect(notes).not_to include("tech:Outer_arm.middle_kind")
+      end
+    end
+
+    describe "non-entity declaration concepts (iso-10303#848)" do
+      let(:decl_manifest_file) do
+        File.expand_path("../fixtures/extract_terms/schemas-chain.yml", __dir__)
+      end
+
+      def all_concept_ids
+        described_class
+          .new(decl_manifest_file, test_output_path,
+               urn: "urn:iso:std:iso:10303:-2:ed-2:en")
+          .call.flat_map(&:managed_concepts)
+      end
+
+      def concept_for(id)
+        found = all_concept_ids.find { |c| c.data.id == id }
+        expect(found).not_to be_nil
+        found
+      end
+
+      it "emits a concept for a type and a function" do
+        type_concept = concept_for("Middle_arm.middle_kind")
+        function_concept = concept_for("Middle_arm.middle_count")
+
+        aggregate_failures do
+          expect(type_concept.localization("eng").data.definition.first.content)
+            .to include("Type that represents the middle kind.")
+          expect(function_concept.localization("eng").data.definition.first.content)
+            .to include("Function that represents the middle count.")
+          expect(function_concept.localization("eng").data.notes.first.content)
+            .to include("middle count returns the length")
+        end
+      end
+    end
   end
 end

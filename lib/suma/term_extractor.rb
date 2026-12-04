@@ -10,6 +10,14 @@ module Suma
     # cannot resolve: a URN would fabricate an owner for the declaration.
     UNRESOLVED_TARGET = "target unresolved"
 
+    # The declared-element collections the citation closure accepts:
+    # remarks cite types, functions and rules exactly like entities, and
+    # the mis-qualification class does not care which kind carries the
+    # name. EXPRESS names are unique per schema, so the broader check
+    # cannot shadow the entity-only one the supertype walk relies on.
+    DECLARED_ELEMENT_COLLECTIONS = %i[entities types functions rules
+                                      subtype_constraints constants].freeze
+
     def initialize(schema_manifest_file, output_path, urn:,
                    language_code: "eng", profile: nil, edition: nil,
                    language_codes: nil)
@@ -102,36 +110,59 @@ module Suma
 
       Glossarist::ManagedConceptCollection.new.tap do |collection|
         # expressir leaves collection attributes nil when the clause is
-        # absent; guard every walk over parsed-model collections.
-        Array(schema.entities).each do |entity|
-          managed_data = build_managed_data(schema, entity, section_ref,
-                                            classification)
-
-          managed_concept = Glossarist::V3::ManagedConcept.new.tap do |concept|
-            concept.id = managed_data.id
-            concept.uuid = Glossarist::Utilities::UUID.uuid_v5(
-              Glossarist::Utilities::UUID::OID_NAMESPACE,
-              managed_data.id,
-            )
-            concept.data = managed_data
-            concept.schema_version = "v3"
+        # absent; guard every walk over parsed-model collections. The
+        # citable surface is every named declaration, not only entities:
+        # schema remarks cite types, functions and rules exactly like
+        # entities, and a concept set without them leaves those
+        # citations without an anchor to resolve to (iso-10303#848: the
+        # part2 build carried 27 dead type citations over 191 total).
+        Array(schema.entities).each do |declaration|
+          store_declaration_concept(collection, schema, declaration,
+                                    :entity, section_ref, classification)
+        end
+        {
+          types: :type,
+          functions: :function,
+          rules: :rule,
+        }.each do |collection_attr, kind|
+          Array(schema.public_send(collection_attr)).each do |declaration|
+            store_declaration_concept(collection, schema, declaration, kind,
+                                      section_ref, classification)
           end
-
-          collection.store(managed_concept)
         end
       end
     end
 
-    def build_managed_data(schema, entity, section_ref, classification)
+    def store_declaration_concept(collection, schema, declaration, kind,
+                                  section_ref, classification)
+      managed_data = build_managed_data(schema, declaration, kind,
+                                        section_ref, classification)
+
+      managed_concept = Glossarist::V3::ManagedConcept.new.tap do |concept|
+        concept.id = managed_data.id
+        concept.uuid = Glossarist::Utilities::UUID.uuid_v5(
+          Glossarist::Utilities::UUID::OID_NAMESPACE,
+          managed_data.id,
+        )
+        concept.data = managed_data
+        concept.schema_version = "v3"
+      end
+
+      collection.store(managed_concept)
+    end
+
+    def build_managed_data(schema, declaration, kind, section_ref,
+                           classification)
       Glossarist::V3::ManagedConceptData.new.tap do |data|
-        data.id = "#{schema.id}.#{entity.id}"
+        data.id = "#{schema.id}.#{declaration.id}"
         data.localized_concepts = {}
 
         @language_codes.each do |language|
-          localized_id = localized_concept_id(schema, entity, language)
+          localized_id = localized_concept_id(schema, declaration, language)
           localized = build_localized_concept(
             schema: schema,
-            entity: entity,
+            entity: declaration,
+            kind: kind,
             language: language,
             uuid: localized_id,
             classification: classification,
@@ -151,13 +182,14 @@ module Suma
       )
     end
 
-    def build_localized_concept(schema:, entity:, language:, uuid:,
+    def build_localized_concept(schema:, entity:, kind:, language:, uuid:,
                                 classification:)
       schema_domain = classification.domain_for(schema.id)
 
       localized_concept_data = Glossarist::V3::ConceptData.new.tap do |data|
         data.terms = get_entity_terms(entity)
-        data.definition = get_entity_definitions(entity, schema, classification)
+        data.definition =
+          get_entity_definitions(entity, schema, classification, kind)
         data.language_code = language
         data.domain = schema_domain
         data.sources = [build_source_ref(schema, entity)]
@@ -193,7 +225,42 @@ module Suma
     end
 
     def xref_to_mention(full_ref, display)
-      urn_mention(express_entity_urn(full_ref), display)
+      urn_mention(express_entity_urn(citation_ref(full_ref)), display)
+    end
+
+    # full_ref: "<qualifier>.<declaration>[.<attribute>]". The remark
+    # pipeline qualifies source names with the citing schema regardless
+    # of the true declarer, so a citation naming a declaration the
+    # qualifier only imports mis-cites its owner (iso-10303#835: 2,489
+    # distinct undefined targets on the part2 build). Three repairs
+    # apply, each verified before it fires:
+    #
+    # - the qualifier canonicalizes against the manifest's schema ids
+    #   case-insensitively (WG 12 sources spell the same schema both
+    #   ways; the rendered anchors carry the canonical id only);
+    # - the interface closure re-qualifies with the declaring schema
+    #   when it proves one;
+    # - an attribute tail drops to its declared entity - the anchors
+    #   the rendered document carries are concept anchors, so an
+    #   attribute-level target can never resolve; the entity anchor is
+    #   the declared parent and carries the attribute in its concept
+    #   (iso-10303#848: 95 of the 191 residual targets). A ref the
+    #   closure cannot resolve stays as written and the render-time
+    #   gate counts it honestly (WG 12 position - no guessed owners).
+    def citation_ref(full_ref)
+      parts = full_ref.split(".")
+      return full_ref if parts.length < 2
+
+      schema = loaded_schema(parts[0])
+      return full_ref unless schema
+
+      owner = declaring_schema_id(schema, parts[1])
+      return full_ref unless owner
+
+      # The concept anchors key on the entity alone; an attribute tail
+      # names no anchor the document renders, and the entity concept
+      # carries the attribute in its definition.
+      [owner, parts[1]].join(".")
     end
 
     def get_section_ref(schema)
@@ -263,8 +330,9 @@ module Suma
       ]
     end
 
-    def get_entity_definitions(entity, schema, classification)
-      definition = generate_entity_definition(entity, schema, classification)
+    def get_entity_definitions(entity, schema, classification, kind = :entity)
+      definition = generate_entity_definition(entity, schema, classification,
+                                              kind)
       [Glossarist::V3::DetailedDefinition.new(content: definition)]
     end
 
@@ -272,8 +340,12 @@ module Suma
       entity_id.downcase.gsub("_", " ")
     end
 
-    def generate_entity_definition(entity, schema, classification)
+    def generate_entity_definition(entity, schema, classification,
+                                   kind = :entity)
       return "" if entity.nil?
+
+      return generate_declaration_definition(entity, kind) if
+        kind != :entity
 
       entity_type = urn_mention(
         term_urn(classification.entity_term),
@@ -300,6 +372,16 @@ module Suma
           "that represents the " \
           "#{entity_name_to_text(entity.id)} #{entity_ref}"
       end
+    end
+
+    # Non-entity declarations (types, functions, rules) carry the same
+    # citation surface as entities; their definitions keep the generic
+    # shape - no subtype clause, no profile entity term, no urn
+    # reference (the express-language term set covers entities).
+    def generate_declaration_definition(declaration, kind)
+      kind_word = kind.to_s
+      "#{kind_word.capitalize} that represents the " \
+        "#{entity_name_to_text(declaration.id)}."
     end
 
     # The citation for a supertype named in +schema+: qualified with the
@@ -352,12 +434,23 @@ module Suma
       return [] if visited.include?(schema.id)
 
       visited << schema.id
-      return [schema.id] if schema.entities.any? { |e| e.id == entity_id }
+      return [schema.id] if declares?(schema, entity_id)
 
       item_matches, bare_sources = use_from_sources(schema, entity_id)
       return item_matches.uniq if item_matches.any?
 
       walk_bare_sources(bare_sources, entity_id, visited)
+    end
+
+    # Any declared element kind: remarks cite types, functions and rules
+    # exactly like entities, and the mis-qualification class does not
+    # care which kind carries the name. EXPRESS names are unique per
+    # schema, so the broader check cannot shadow the entity-only one the
+    # supertype walk relies on.
+    def declares?(schema, name)
+      DECLARED_ELEMENT_COLLECTIONS.any? do |collection|
+        schema.public_send(collection).any? { |element| element.id == name }
+      end
     end
 
     def walk_bare_sources(bare_sources, entity_id, visited)
@@ -413,15 +506,33 @@ module Suma
       @loaded_schemas ||= {}
       return @loaded_schemas[id] if @loaded_schemas.key?(id)
 
-      path = schema_manifest_paths[id]
+      path = manifest_path_for(id)
       @loaded_schemas[id] =
         path && Expressir::Express::Parser.from_file(path)&.schemas&.first
+    end
+
+    # The manifest path for +id+: exact match first, then
+    # case-insensitive (WG 12 sources spell the same schema both ways,
+    # iso-10303#848).
+    def manifest_path_for(id)
+      schema_manifest_paths[id] ||
+        schema_manifest_paths[canonical_schema_id(id)]
     end
 
     def schema_manifest_paths
       @schema_manifest_paths ||=
         Expressir::SchemaManifest.from_file(@schema_manifest_file).schemas
           .to_h { |entry| [entry.id, entry.path] }
+    end
+
+    # The manifest's canonical spelling for +id+, matched
+    # case-insensitively: WG 12 sources spell the same schema both ways
+    # (`Product_property_definition_schema` and the lowercase form sit
+    # in the same file), and the rendered anchors carry the canonical
+    # id only (iso-10303#848). nil when no manifest id matches.
+    def canonical_schema_id(id)
+      lowered = id.downcase
+      schema_manifest_paths.keys.find { |known| known.downcase == lowered }
     end
 
     # The imported declaration's name as written in the USE FROM list:

@@ -75,6 +75,19 @@ module Suma
       self
     end
 
+    # The fast path avoids two Pathname allocations plus
+    # relative_path_from's per-segment chop_basename string surgery:
+    # at ~66% of a build's total allocations (object-mode stackprof,
+    # smol corpus) it dominated GC marking. The inputs here are Dir.glob
+    # results already normalized under the base; anything else falls
+    # back to the full Pathname semantics.
+    def relative_to(path, base)
+      prefix = "#{base}#{File::SEPARATOR}"
+      return path.delete_prefix(prefix) if path.start_with?(prefix)
+
+      Pathname.new(path).relative_path_from(Pathname.new(base)).to_s
+    end
+
     def state_path
       File.join(@output_directory, STATE_FILE)
     end
@@ -166,10 +179,6 @@ module Suma
 
     def relative(path)
       relative_to(path, @root)
-    end
-
-    def relative_to(path, base)
-      Pathname.new(path).relative_path_from(Pathname.new(base)).to_s
     end
   end
 end

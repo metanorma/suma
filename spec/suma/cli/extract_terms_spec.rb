@@ -73,37 +73,39 @@ RSpec.describe Suma::Cli::ExtractTerms do
       # Verify we have 3 collections (one per schema)
       expect(result_collections.length).to eq(3)
 
-      # Check Activity_arm schema - should have 4 entities
+      # Check Activity_arm schema - should have 4 entities + 1 type
       activity_arm_collection = result_collections.find do |c|
         c.managed_concepts.any? { |mc| mc.data.id.start_with?("Activity_arm.") }
       end
-      expect(activity_arm_collection.managed_concepts.length).to eq(4)
+      expect(activity_arm_collection.managed_concepts.length).to eq(5)
 
       expected_arm_ids = [
         "Activity_arm.Activity",
         "Activity_arm.Activity_relationship",
         "Activity_arm.Activity_status",
         "Activity_arm.Applied_activity_assignment",
+        "Activity_arm.activity_item",
       ]
       actual_arm_ids = activity_arm_collection.managed_concepts.map do |mc|
         mc.data.id
       end.sort
       expect(actual_arm_ids).to eq(expected_arm_ids.sort)
 
-      # Check Activity_mim schema - should have 1 entity
+      # Check Activity_mim schema - should have 1 entity + 1 type
       activity_mim_collection = result_collections.find do |c|
         c.managed_concepts.any? { |mc| mc.data.id.start_with?("Activity_mim.") }
       end
-      expect(activity_mim_collection.managed_concepts.length).to eq(1)
+      expect(activity_mim_collection.managed_concepts.length).to eq(2)
       expect(activity_mim_collection.managed_concepts.first.data.id).to eq("Activity_mim.applied_action_assignment")
 
-      # Check action_schema - should have 17 entities
+      # Check action_schema - should have 17 entities + 10 other
+      # declarations (types, functions, rules)
       action_schema_collection = result_collections.find do |c|
         c.managed_concepts.any? do |mc|
           mc.data.id.start_with?("action_schema.")
         end
       end
-      expect(action_schema_collection.managed_concepts.length).to eq(17)
+      expect(action_schema_collection.managed_concepts.length).to eq(27)
 
       # Verify that all concepts have the correct identifier format
       all_concepts = result_collections.flat_map(&:managed_concepts)

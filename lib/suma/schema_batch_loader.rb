@@ -28,14 +28,18 @@ module Suma
       return unless @cache.persistent?
 
       misses = @schemas.reject { |schema| cached?(schema) }
-      return if misses.empty?
-
-      Utils.log "[batch-parse] #{misses.size} schema(s) to parse " \
-                "(#{@schemas.size - misses.size} already cached)"
+      log_pending(misses)
       misses.each_slice(CHUNK) { |chunk| warm_chunk(chunk) }
     end
 
     private
+
+    def log_pending(misses)
+      return if misses.empty?
+
+      Utils.log "[batch-parse] #{misses.size} schema(s) to parse " \
+                "(#{@schemas.size - misses.size} already cached)"
+    end
 
     def cached?(schema)
       @cache.parsed_cached?(source_of(schema))
@@ -45,26 +49,21 @@ module Suma
       repo = Expressir::Express::Parser.from_files(
         chunk.map { |schema| schema.path.to_s },
       )
-      store_parsed_models(repo, chunk)
+      repo.files.zip(chunk) { |exp_file, schema| store_model(exp_file, schema) }
     end
 
-    # A file that fails to parse comes back nil without an error object;
-    # the log names it, and the schema's own lazy parse raises the real
-    # SchemaParseFailure at its use site, matching the per-schema
-    # behavior this loader replaces.
-    def store_parsed_models(repo, chunk)
-      repo.files.zip(chunk) do |exp_file, schema|
-        unless exp_file
-          log_unparsed(schema)
-          next
-        end
-        @cache.store_parsed(source_of(schema), exp_file)
+    def store_model(exp_file, schema)
+      # A file that fails to parse comes back nil without an error
+      # object; the log names it, and the schema's own lazy parse
+      # raises the real SchemaParseFailure at its use site, matching
+      # the per-schema behavior this loader replaces.
+      unless exp_file
+        Utils.log "[batch-parse] #{schema.id}: parse failed; " \
+                  "the schema's own parse will report it"
+        return
       end
-    end
 
-    def log_unparsed(schema)
-      Utils.log "[batch-parse] #{schema.id}: parse failed; " \
-                "the schema's own parse will report it"
+      @cache.store_parsed(source_of(schema), exp_file)
     end
 
     def source_of(schema)
