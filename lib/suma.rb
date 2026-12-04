@@ -40,6 +40,7 @@ module Suma
   autoload :SvgmapValidator,        "suma/svgmap_validator"
   autoload :SchemaCategory,         "suma/schema_category"
   autoload :SchemaCollection,       "suma/schema_collection"
+  autoload :SchemaBatchLoader,      "suma/schema_batch_loader"
   autoload :SchemaComparer,         "suma/schema_comparer"
   autoload :SchemaCompiler,         "suma/schema_compiler"
   autoload :SchemaDiscovery,        "suma/schema_discovery"

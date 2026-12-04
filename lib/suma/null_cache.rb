@@ -11,5 +11,9 @@ module Suma
     def fetch_parsed(*) = nil
 
     def store_parsed(*, **) = nil
+
+    def parsed_cached?(*) = false
+
+    def persistent? = false
   end
 end
