@@ -52,7 +52,7 @@ gem "isodoc", ">= 3.7.17"
 # relaton ~> 3.1.1 -- the consolidated relaton gem absorbed
 # relaton-cli/relaton-render, whose standalone lines stop being the
 # interface.
-gem "relaton", "~> 3.1.1"
+gem "relaton", "~> 3.1.24"
 # gem "metanorma-plugin-lutaml", github: "metanorma/metanorma-plugin-lutaml", branch: "main"
 # gem "metanorma-standoc", github: "metanorma/metanorma-standoc", branch: "main"
 # gem "expressir", github: "lutaml/expressir", branch: "main"
