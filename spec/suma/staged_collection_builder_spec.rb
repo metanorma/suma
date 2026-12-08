@@ -946,4 +946,85 @@ RSpec.describe Suma::StagedCollectionBuilder do
       end
     end
   end
+
+  # The deferred cleanup of the plugin's staged figure copies
+  # (metanorma-plugin-lutaml#473): compiling children record the copies
+  # they write instead of removing them at exit, and the builder consumes
+  # the manifest when the build ends — however it ends.
+  describe "staged figure copies" do
+    let(:manifest_env) do
+      Metanorma::Plugin::Lutaml::ExpressRemarkFigures::
+        STAGED_FIGURES_MANIFEST_ENV
+    end
+
+    def expect_manifest_in_command(builder)
+      command = builder.staged_child_command("batch", "c", "1", "s", "o", "0")
+      expect(command.shift)
+        .to include(manifest_env => builder.staged_figures_manifest)
+      expect(command)
+        .to eq([RbConfig.ruby, "-e", Suma::StagedCollectionBuilder::CHILD_BOOT,
+                "batch", "c", "1", "s", "o", "0"])
+    end
+
+    def stage_recorded_copy(manifest_path)
+      dest_dir = File.join(Dir.mktmpdir, "images")
+      figure = File.join(Dir.mktmpdir, "fig-src.svg")
+      File.write(figure, "<svg/>")
+      FileUtils.mkdir_p(File.dirname(manifest_path))
+      ENV[manifest_env] = manifest_path
+      Metanorma::Plugin::Lutaml::ExpressRemarkFigures
+        .stage(figure, File.join(dest_dir, "fig.svg"))
+      [figure, File.join(dest_dir, "fig.svg"), dest_dir]
+    ensure
+      ENV.delete(manifest_env)
+    end
+
+    def stage_and_consume(builder)
+      staged = stage_recorded_copy(builder.staged_figures_manifest)
+      builder.remove_staged_figure_copies
+      staged
+    end
+
+    def expect_copy_gone(dest, dest_dir)
+      expect(File.file?(dest)).to be(false)
+      expect(File.directory?(dest_dir)).to be(false)
+    end
+
+    def expect_manifest_consumed(builder, figure)
+      expect(File).not_to exist(builder.staged_figures_manifest)
+      expect(File).to exist(figure)
+    end
+
+    def plant_manifest(store)
+      path = File.join(store,
+                       Suma::StagedCollectionBuilder::STAGED_FIGURES_MANIFEST)
+      File.write(path, '{ "file": "/nonexistent/fig.svg", "directories": [] }')
+      path
+    end
+
+    def builder_with_store(store)
+      described_class.new(
+        collection_config_path: File.join(store, "missing.yaml"),
+        output_directory: File.join(store, "_site"), store_dir: store
+      )
+    end
+
+    it "hands the plugin manifest to every compiling child command" do
+      expect_manifest_in_command(builder_for(manifest))
+    end
+
+    it "removes the recorded copies, their empty folders and the manifest" do
+      builder = builder_for(manifest)
+      figure, dest, dest_dir = stage_and_consume(builder)
+      expect_copy_gone(dest, dest_dir)
+      expect_manifest_consumed(builder, figure)
+    end
+
+    it "consumes the manifest even when the build fails" do
+      store = Dir.mktmpdir
+      manifest_path = plant_manifest(store)
+      expect { builder_with_store(store).build }.to raise_error(StandardError)
+      expect(File.file?(manifest_path)).to be(false)
+    end
+  end
 end
