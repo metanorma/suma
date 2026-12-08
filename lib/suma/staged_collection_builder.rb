@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "metanorma"
+require "metanorma/plugin/lutaml/express_remark_figures"
 require "yaml"
 require "fileutils"
 require "pathname"
@@ -45,6 +46,15 @@ module Suma
     # (suma#166) and could only be spec-pinned as text.
     CHILD_BOOT = 'require "suma"; ' \
                  "Suma::StagedCollectionBuilder::Worker.run"
+
+    # The plugin's deferred-cleanup manifest, consumed at the end of the
+    # build (metanorma-plugin-lutaml#473): the compiling children of this
+    # builder write the EXPRESS figure copies into the document trees, and
+    # the pages that embed or reference them render in LATER child
+    # processes — so the children record their copies in this file instead
+    # of removing them at exit, and the parent removes what it records
+    # once nothing reads them any more (+#remove_staged_figure_copies+).
+    STAGED_FIGURES_MANIFEST = "staged-figures-manifest.jsonl"
 
     # Members rendered per child process: one Metanorma boot amortised over
     # a batch of small members keeps boot cost under a few percent.
@@ -151,6 +161,8 @@ module Suma
       return if @shard || @isolate
 
       reinflate(reinflate_selection(members), members)
+    ensure
+      remove_staged_figure_copies
     end
 
     # The warm-skip query (metanorma/suma#203): members whose stored entry
@@ -187,6 +199,33 @@ module Suma
         stored = stored_semantic(member["identifier"]) or next
         StoreEntry.bank(stored, Provenance.render_toolchain_digest)
       end
+    end
+
+    # The command line of every compiling child of this builder: both the
+    # batch children and the reinflate renders stage figure copies while
+    # they compile, so both inherit the plugin's deferred-cleanup manifest.
+    def staged_child_command(*args)
+      [child_env, RbConfig.ruby, "-e", CHILD_BOOT, *args]
+    end
+
+    def child_env
+      { Metanorma::Plugin::Lutaml::ExpressRemarkFigures::
+        STAGED_FIGURES_MANIFEST_ENV => staged_figures_manifest }
+    end
+
+    # Lives in the store, so a shard leg's manifest stays with that leg's
+    # store slice, and a restored store starts clean: the previous build
+    # consumed its manifest when it ended.
+    def staged_figures_manifest
+      File.join(@store_dir, STAGED_FIGURES_MANIFEST)
+    end
+
+    # A shard or isolate leg stages members but renders no pages, so this
+    # run consumes none of the copies; the assemble run renders the pages
+    # and re-stages fresh copies of its own.
+    def remove_staged_figure_copies
+      Metanorma::Plugin::Lutaml::ExpressRemarkFigures
+        .remove_staged_copies(manifest: staged_figures_manifest)
     end
 
     private
@@ -397,9 +436,10 @@ module Suma
     end
 
     def spawn_batch_child(count)
-      Process.spawn(RbConfig.ruby, "-e", CHILD_BOOT, "batch", @config_dir,
-                    count.to_s, @store_dir, @output_directory,
-                    @no_valid ? "1" : "0", chdir: @config_dir)
+      Process.spawn(*staged_child_command("batch", @config_dir, count.to_s,
+                                          @store_dir, @output_directory,
+                                          @no_valid ? "1" : "0"),
+                    chdir: @config_dir)
     end
 
     def reap_batch_child(live)
@@ -742,7 +782,7 @@ module Suma
     def run_render(manifest_path:, opts:, mode: "render", id_slug: nil)
       argv = [mode, manifest_path]
       argv += [@store_dir, id_slug] if mode == "stage"
-      IO.popen([RbConfig.ruby, "-e", CHILD_BOOT, *argv], "wb") do |io|
+      IO.popen(staged_child_command(*argv), "wb") do |io|
         io.write(Worker.dump_options(opts))
         io.close_write
       end
