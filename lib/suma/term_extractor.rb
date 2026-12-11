@@ -426,14 +426,17 @@ module Suma
       @declaring_schema_cache ||= {}
       @declaring_schema_cache.fetch([schema.id, entity_id]) do
         declarers = declaring_schemas(schema, entity_id, [])
-        winner = declarers.uniq.one? ? declarers.first : nil
-        # The anchor keys on the declaring file's own SCHEMA id; the walk
-        # returns the citing interface's spelling, which WG 12 sources
-        # vary by case (iso-10303#848: 7 case-variant supertype citations
-        # dead on the part2 build).
-        winner = loaded_schema(winner)&.id || winner if winner
-        @declaring_schema_cache[[schema.id, entity_id]] = winner
+        @declaring_schema_cache[[schema.id, entity_id]] =
+          canonical_declarer_id(declarers.uniq.one? ? declarers.first : nil)
       end
+    end
+
+    # The anchor keys on the declaring file's own SCHEMA id; the walk
+    # returns the citing interface's spelling, which WG 12 sources vary
+    # by case (iso-10303#848: 7 case-variant supertype citations dead on
+    # the part2 build).
+    def canonical_declarer_id(id)
+      loaded_schema(id)&.id || id if id
     end
 
     # Distinct schema ids within +schema+'s USE-FROM closure declaring
