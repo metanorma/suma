@@ -417,6 +417,50 @@ RSpec.describe Suma::TermExtractor do
         end
       end
 
+      it "emits the declaring file's own schema spelling on supertype " \
+         "citations" do
+        # An item-naming interface returns the citing file's spelling of
+        # the source schema; WG 12 sources vary that spelling by case
+        # while the anchor keys on the declaring file's SCHEMA id. The
+        # emitted citation follows the loaded declarer (iso-10303#848: 7
+        # case-variant supertype citations dead on the part2 build).
+        middle = File.read(
+          File.expand_path(
+            "../fixtures/extract_terms/modules/chain/middle_arm.exp", __dir__
+          ),
+        )
+        File.write(
+          File.expand_path(
+            "../fixtures/extract_terms/modules/chain/middle_arm.exp", __dir__
+          ),
+          middle.sub("USE FROM Deep_arm;", "USE FROM DEEP_ARM (deep_thing);"),
+        )
+
+        begin
+          content = concept_with_id("Outer_arm.outer_thing")
+            .localization("eng").data.definition.first.content
+          expect(content).to include("tech:Deep_arm.deep_thing,")
+          expect(content).not_to include("tech:DEEP_ARM")
+        ensure
+          File.write(
+            File.expand_path(
+              "../fixtures/extract_terms/modules/chain/middle_arm.exp", __dir__
+            ),
+            middle,
+          )
+        end
+      end
+
+      it "leaves a schema-level xref as plain text" do
+        notes = outer_note
+        # The rendered document carries concept anchors per declaration
+        # and no bare-schema anchor, so a schema-level xref can never
+        # resolve; it stays text instead of a dead citation
+        # (iso-10303#848: 6 schema-level citations in the residual).
+        expect(notes).to include("the bare cite names Deep_arm itself")
+        expect(notes).not_to include("tech:Deep_arm,")
+      end
+
       it "resolves a type-named xref through the closure" do
         # middle_kind is a TYPE (not an entity) declared in Middle_arm,
         # one bare USE FROM away: the declared-element check must cover
@@ -456,6 +500,20 @@ RSpec.describe Suma::TermExtractor do
             .to include("Function that represents the middle count.")
           expect(function_concept.localization("eng").data.notes.first.content)
             .to include("middle count returns the length")
+        end
+      end
+
+      it "emits a concept for a constant" do
+        # ARM schemas declare pre-defined value sets as constants, and
+        # remarks cite them exactly like the other declaration kinds
+        # (iso-10303#848: 10 dead constant citations in the residual).
+        constant_concept = concept_for("Middle_arm.middle_limits")
+
+        aggregate_failures do
+          expect(constant_concept.localization("eng").data.definition.first.content)
+            .to include("Constant that represents the middle limits.")
+          expect(constant_concept.localization("eng").data.notes.first.content)
+            .to include("The middle limits bound the count.")
         end
       end
     end
