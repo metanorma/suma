@@ -112,10 +112,11 @@ module Suma
         # expressir leaves collection attributes nil when the clause is
         # absent; guard every walk over parsed-model collections. The
         # citable surface is every named declaration, not only entities:
-        # schema remarks cite types, functions and rules exactly like
-        # entities, and a concept set without them leaves those
-        # citations without an anchor to resolve to (iso-10303#848: the
-        # part2 build carried 27 dead type citations over 191 total).
+        # schema remarks cite types, functions, rules and constants
+        # exactly like entities, and a concept set without them leaves
+        # those citations without an anchor to resolve to (iso-10303#848:
+        # the part2 build carried 27 dead type citations over 191 total,
+        # then 10 dead constant citations over 31).
         Array(schema.entities).each do |declaration|
           store_declaration_concept(collection, schema, declaration,
                                     :entity, section_ref, classification)
@@ -124,6 +125,7 @@ module Suma
           types: :type,
           functions: :function,
           rules: :rule,
+          constants: :constant,
         }.each do |collection_attr, kind|
           Array(schema.public_send(collection_attr)).each do |declaration|
             store_declaration_concept(collection, schema, declaration, kind,
@@ -224,7 +226,14 @@ module Suma
       "{{#{urn},#{display}}}"
     end
 
+    # A schema-level xref names no anchor the rendered document carries —
+    # concepts anchor per declaration — so it stays plain text rather
+    # than a citation that can never resolve (iso-10303#848: 6 dead
+    # schema-level citations on the part2 build, and the document shape
+    # admits no bare-schema anchor).
     def xref_to_mention(full_ref, display)
+      return display unless full_ref.include?(".")
+
       urn_mention(express_entity_urn(citation_ref(full_ref)), display)
     end
 
@@ -417,8 +426,13 @@ module Suma
       @declaring_schema_cache ||= {}
       @declaring_schema_cache.fetch([schema.id, entity_id]) do
         declarers = declaring_schemas(schema, entity_id, [])
-        @declaring_schema_cache[[schema.id, entity_id]] =
-          declarers.uniq.one? ? declarers.first : nil
+        winner = declarers.uniq.one? ? declarers.first : nil
+        # The anchor keys on the declaring file's own SCHEMA id; the walk
+        # returns the citing interface's spelling, which WG 12 sources
+        # vary by case (iso-10303#848: 7 case-variant supertype citations
+        # dead on the part2 build).
+        winner = loaded_schema(winner)&.id || winner if winner
+        @declaring_schema_cache[[schema.id, entity_id]] = winner
       end
     end
 

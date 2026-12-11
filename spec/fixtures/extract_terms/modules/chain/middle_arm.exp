@@ -4,6 +4,14 @@ USE FROM Deep_arm;
 
 USE FROM Other_arm;
 
+CONSTANT
+  middle_limits : SET OF STRING := ['min', 'max'];
+END_CONSTANT;
+
+(*"Middle_arm.middle_limits"
+The middle limits bound the count.
+*)
+
 TYPE middle_kind = STRING;
 END_TYPE;
 
