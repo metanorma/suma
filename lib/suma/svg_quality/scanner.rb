@@ -13,15 +13,16 @@ module Suma
     # +#call(index, total, report)+. +NullProgress+ is the default
     # no-op; the CLI passes a lambda that writes to +$stderr+.
     class Scanner
-      # The operative metanorma profile ships from metanorma-standoc by
-      # path: svg_conform's bundled copy is a sample only, and the
-      # "metanorma" engine name fails loudly by design (svg_conform#132).
+      # The operative metanorma profile ships from the consolidated
+      # metanorma gem by path (the metanorma-standoc body lives there):
+      # svg_conform's bundled copy is a sample only, and the "metanorma"
+      # engine name fails loudly by design (svg_conform#132).
       STANDOC_PROFILE_PATH =
         "lib/metanorma/standoc/svg_conform_profile/metanorma.yml"
 
       def self.default_profile
         File.join(
-          Gem::Specification.find_by_name("metanorma-standoc").gem_dir,
+          Gem::Specification.find_by_name("metanorma").gem_dir,
           STANDOC_PROFILE_PATH,
         )
       end
