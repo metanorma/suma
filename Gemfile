@@ -5,6 +5,9 @@ source "https://rubygems.org"
 gemspec
 
 gem "canon"
+# The collection docid_prefix fix rides the fold branch until
+# the next metanorma release publishes.
+gem "metanorma", github: "metanorma/metanorma", branch: "chore/fold-i18n-reqs"
 gem "metanorma-iso", github: "metanorma/metanorma-iso", branch: "main"
 gem "nokogiri"
 gem "openssl", "~> 3.0"
