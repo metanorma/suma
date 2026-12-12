@@ -19,6 +19,13 @@ module Suma
     class Core < Thor
       extend ThorExt::Start
 
+      map %w[--version -v] => :version
+
+      desc "version", "Print the suma version"
+      def version
+        say "suma #{Suma::VERSION}"
+      end
+
       desc "build METANORMA_SITE_MANIFEST",
            "Build collection specified in site manifest (`metanorma*.yml`)"
       # Mirrors so Core accepts the switches Cli::Build reparses; the inner

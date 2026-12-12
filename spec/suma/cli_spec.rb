@@ -103,4 +103,15 @@ RSpec.describe Suma::Cli do
       expect(Dir[File.join("resolved", "**/*.html")]).not_to be_empty
     end
   end
+
+  describe "version" do
+    it "prints the suma version on --version and -v" do
+      aggregate_failures do
+        expect { Suma::Cli::Core.start(["--version"]) }
+          .to output("suma #{Suma::VERSION}\n").to_stdout
+        expect { Suma::Cli::Core.start(["-v"]) }
+          .to output("suma #{Suma::VERSION}\n").to_stdout
+      end
+    end
+  end
 end
