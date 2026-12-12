@@ -302,7 +302,7 @@ module Suma
 
     # Depth-first walk over the syntactic tree of a model element.
     # Expressir only implements `children` on some classes, so traversal
-    # goes through the lutaml-model attribute definitions: every attribute
+    # goes through the lutaml attribute definitions: every attribute
     # whose value is a ModelElement (or a collection of them) is a child.
     # The model graph has reference cycles, so visited nodes are tracked
     # by identity.

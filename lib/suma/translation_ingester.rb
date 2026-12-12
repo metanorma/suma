@@ -21,7 +21,7 @@ module Suma
   # Every field the entry provides replaces the localization's field; every
   # field it omits falls back, explicitly, to the localization's current
   # content (for a new language: the source-language localization's). All
-  # (de)serialization goes through the Glossarist/lutaml-model framework;
+  # (de)serialization goes through the Glossarist/lutaml framework;
   # entries are merged as serialized hashes and reified with of_yaml.
   class TranslationIngester
     def initialize(concepts_dir:, translations:, output_dir: nil)
