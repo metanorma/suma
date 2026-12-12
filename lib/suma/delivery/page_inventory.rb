@@ -11,7 +11,7 @@ module Suma
     # fails `delivery verify --inventory-baseline`. The baseline format
     # is deliberately flat YAML, page path => { imgs:, links: }:
     # free-form page keys, so it is plain data, not a fixed-shape
-    # lutaml-model document.
+    # lutaml document.
     class PageInventory
       # The counted quantities, in report-key order.
       COUNT_KEYS = %w[imgs links].freeze
