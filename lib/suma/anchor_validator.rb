@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "moxml"
+
 module Suma
   # Validates that every cross-reference a rendered schema document emits
   # resolves inside it. The Expressir hyperlinked source emits xref macros
@@ -9,8 +11,6 @@ module Suma
   # plus the reverse check that every in-page href hits an existing id.
   class AnchorValidator
     XREF_PATTERN = /<<([^,>]+)(?:,[^>]*)?>>/
-    ID_PATTERN = /id="([^"]+)"/
-    FRAGMENT_PATTERN = /href="#([^"]+)"/
 
     # @param directory [String] tree of compiled schema docs (doc_*.adoc
     #   with their rendered doc_*.html)
@@ -34,13 +34,19 @@ module Suma
       ids, fragments = rendered_digests(html)
 
       xref_violations(adoc, content, ids, fragments) +
-        fragment_violations(html, ids)
+        fragment_violations(html, ids, fragments)
     end
 
+    # Ids and in-page link targets, read off the parsed document: a page's
+    # inline script builds link-shaped strings (the footnote component
+    # writes `'#' + t.id`), and a markup regex over the raw source reports
+    # them as dead links.
     def rendered_digests(html)
-      rendered = File.read(html)
-      [rendered.scan(ID_PATTERN).flatten.uniq,
-       rendered.scan(FRAGMENT_PATTERN).flatten.uniq]
+      doc = Moxml.new.parse_html(File.read(html))
+      ids = doc.xpath("//*[@id]").map { |node| node["id"] }.uniq
+      fragments = doc.xpath("//a[starts-with(@href, '#')]")
+        .map { |node| node["href"].delete_prefix("#") }.uniq
+      [ids, fragments]
     end
 
     def xref_violations(adoc, content, ids, fragments)
@@ -54,8 +60,8 @@ module Suma
       end
     end
 
-    def fragment_violations(html, ids)
-      File.read(html).scan(FRAGMENT_PATTERN).flatten.uniq.filter_map do |frag|
+    def fragment_violations(html, ids, fragments)
+      fragments.filter_map do |frag|
         next if ids.include?(frag)
 
         LinkValidationResult.new(

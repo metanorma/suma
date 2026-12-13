@@ -84,6 +84,27 @@ RSpec.describe Suma::AnchorValidator do
     end
   end
 
+  it "ignores link-shaped strings inside the page's inline script" do
+    # The footnote component builds its links in JavaScript
+    # (`el.href = "#" + t.id`); that is script text, not a link.
+    write_doc(
+      "script_schema",
+      adoc: "== script_schema\n",
+      html: <<~HTML,
+        <h2 id="script_schema">script_schema</h2>
+        <script>
+          (function () {
+            var el = document.createElement("a");
+            el.setAttribute("href", "#" + t.id);
+            var tpl = '<a href="#' + t.id + '">';
+          })();
+        </script>
+      HTML
+    )
+
+    expect(validator.validate).to eq([])
+  end
+
   it "walks nested document trees" do
     write_doc(
       "nested_schema",
