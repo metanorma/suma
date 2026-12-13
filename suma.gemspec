@@ -40,6 +40,7 @@ Gem::Specification.new do |spec| # rubocop:disable Metrics/BlockLength
   spec.add_dependency "lutaml", "~> 0.12.0"
   spec.add_dependency "metanorma", "~> 3.0.2"
   spec.add_dependency "metanorma-plugin-lutaml", ">= 0.7.109"
+  spec.add_dependency "moxml"
   spec.add_dependency "plurimath"
   spec.add_dependency "rdf"
   spec.add_dependency "ruby-progressbar"
