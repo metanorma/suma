@@ -19,12 +19,17 @@ RSpec.describe Suma::RegisterManifestGenerator do
     }
   end
 
-  let(:manifest_file) do
-    file = Tempfile.new(["schemas", ".yml"])
-    file.write(YAML.dump(manifest_content))
-    file.close
-    file.path
+  # The Tempfile object must stay referenced for the example's lifetime:
+  # returning only its path leaves it unreachable, and Tempfile's finalizer
+  # unlinks the file whenever GC runs mid-example (an intermittent ENOENT).
+  let(:manifest_tmp) do
+    Tempfile.new(["schemas", ".yml"]).tap do |file|
+      file.write(YAML.dump(manifest_content))
+      file.close
+    end
   end
+
+  let(:manifest_file) { manifest_tmp.path }
 
   let(:output_dir) { Dir.mktmpdir }
 
