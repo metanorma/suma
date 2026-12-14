@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "fileutils"
+require "tmpdir"
 require "suma/cli"
 require "suma/cli/build"
 
@@ -40,6 +42,37 @@ RSpec.describe Suma::Cli::Build do
     it "rejects a value with no slugs" do
       expect { cli.send(:parse_excludes, " , ") }
         .to raise_error(ArgumentError, /at least one slug/)
+    end
+  end
+
+  def write_standalone_manifest(project)
+    FileUtils.mkdir_p(File.join(project, "documents", "part1"))
+    File.write(File.join(project, "documents", "part1", "document.adoc"),
+               "= Part\n")
+    manifest = File.join(project, "metanorma-part2.yml")
+    File.write(manifest, standalone_manifest_source)
+    manifest
+  end
+
+  def standalone_manifest_source
+    <<~YAML
+      metanorma:
+        source:
+          files:
+            - documents/part1/document.adoc
+    YAML
+  end
+
+  def build_standalone_manifest_from_other_dir(root)
+    manifest = write_standalone_manifest(File.join(root, "metanorma", "site"))
+    described_class.start(["build", manifest, "--no-compile"])
+    File.join(root, "schemas")
+  end
+
+  it "derives schemas_all_path from basename without rewriting parent dirs" do
+    Dir.mktmpdir do |root|
+      rewritten = build_standalone_manifest_from_other_dir(root)
+      expect(File.exist?(rewritten)).to be(false)
     end
   end
 end
