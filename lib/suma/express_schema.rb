@@ -104,11 +104,14 @@ module Suma
     end
 
     # expressir drops the pre-SCHEMA header comment at parse time
-    # (lutaml/expressir#696); the plain face keeps it verbatim from the
-    # source. The scan skips comment bodies, so a "SCHEMA" line inside a
-    # header comment (ap243_open_jt mim's draft notes) is not mistaken
-    # for the statement; a file with no SCHEMA statement (express-g
-    # diagram stubs) is all commentary and is kept whole.
+    # (lutaml/expressir#696); the plain face keeps it from the source.
+    # The scan skips comment bodies, so a "SCHEMA" line inside a header
+    # comment (ap243_open_jt mim's draft notes) is not mistaken for the
+    # statement; a file with no SCHEMA statement (express-g diagram
+    # stubs) is all commentary and is kept whole. The kept text is
+    # normalized to WG 12's plain-schema form (metanorma/suma#222): the
+    # header starts at its opening comment (no blank lines before it)
+    # and ends on the line before SCHEMA (no blank line between them).
     PRE_SCHEMA_TOKEN = /
       \(\*.*?\*\)          # block comment (EXPRESS comments do not nest)
       | --[^\n]*           # line comment
@@ -118,6 +121,11 @@ module Suma
     private
 
     def header_from_source
+      header = raw_header_from_source.strip
+      header.empty? ? "" : "#{header}\n"
+    end
+
+    def raw_header_from_source
       source = File.read(@path.to_s, encoding: "UTF-8")
       pos = 0
       while (match = PRE_SCHEMA_TOKEN.match(source, pos))
