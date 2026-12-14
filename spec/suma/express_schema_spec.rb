@@ -420,6 +420,72 @@ RSpec.describe Suma::ExpressSchema do
         expect(plain).to match(/END_SCHEMA;\s*\n\nSCHEMA schema_b;/m)
       end
     end
+
+    # metanorma/suma#222: WG 12's plain-schema form has the header remark
+    # start on the first line of the file and end on the line before
+    # SCHEMA — whatever blank lines the source carries there.
+    it "drops the blank line between the header remark and SCHEMA" do
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "header_gap.exp")
+        File.write(path, <<~EXPRESS)
+          (* Header of the file,
+             second line. *)
+
+          SCHEMA header_gap;
+          ENTITY e;
+          END_ENTITY;
+          END_SCHEMA;
+        EXPRESS
+
+        schema = described_class.new(
+          id: "header_gap", path: path, output_path: File.join(dir, "out"),
+        )
+        plain = schema.to_plain
+
+        expect(plain).to start_with(
+          "(* Header of the file,\n   second line. *)\nSCHEMA header_gap;\n",
+        )
+      end
+    end
+
+    it "drops the blank lines before the header's opening comment" do
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "header_lead.exp")
+        File.write(path, <<~EXPRESS)
+
+          (* Header after a blank line. *)
+          SCHEMA header_lead;
+          ENTITY e;
+          END_ENTITY;
+          END_SCHEMA;
+        EXPRESS
+
+        schema = described_class.new(
+          id: "header_lead", path: path, output_path: File.join(dir, "out"),
+        )
+        plain = schema.to_plain
+
+        expect(plain)
+          .to start_with("(* Header after a blank line. *)\nSCHEMA header_lead;\n")
+      end
+    end
+
+    it "writes no leading blank line when the source has no header" do
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "bare.exp")
+        File.write(path, <<~EXPRESS)
+          SCHEMA bare_schema;
+          END_SCHEMA;
+        EXPRESS
+
+        schema = described_class.new(
+          id: "bare_schema", path: path, output_path: File.join(dir, "out"),
+        )
+        plain = schema.to_plain
+
+        expect(plain).to start_with("SCHEMA bare_schema;\n")
+      end
+    end
   end
 
   describe "#release_parsed" do
