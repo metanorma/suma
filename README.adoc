@@ -32,23 +32,25 @@ to build the following artifacts:
 Suma is a conforming implementation of the EXPRESSdocs publishing framework
 (ELF 5007, https://github.com/expresslang/docs[sources/expressdocs-framework]).
 
-Claimed conformance classes (ELF 5007, clause 10):
+Claimed conformance classes (ELF 5007, clause 10; verified with
+`metanorma >= 3.0.10` and `metanorma-plugin-lutaml >= 0.7.114`):
 
-* **Class 1 — Core**: full (with one companion-gem exception: plain schema
-  listing remark-tag stripping in `metanorma-plugin-lutaml` is pending
-  https://github.com/metanorma/metanorma-plugin-lutaml/pull/480[metanorma-plugin-lutaml#480]).
-  Project layout, working-directory independence, collection and standalone
-  site manifests, template contract, anchor and reference semantics,
-  normalized plain-schema output, and byte-identical determinism
-  (`OutputCanonicalizer` mitigates wall-clock footers pending
+* **Class 1 — Core**: full. Project layout, working-directory independence,
+  collection and standalone site manifests, template contract (plain schema
+  listing stripping via
+  https://github.com/metanorma/metanorma-plugin-lutaml/pull/480[metanorma-plugin-lutaml#480]),
+  anchor and reference semantics, normalized plain-schema output, and
+  byte-identical determinism (`OutputCanonicalizer` mitigates engine-side
+  wall-clock footers pending
   https://github.com/metanorma/metanorma-document/issues/358[metanorma-document#358]).
 * **Class 2 — Delivery and Verification**: full. `svgmap` hotspot binding,
   staged/sharded build and assembly, and expectations-gated delivery
   verification (`suma delivery verify`).
-* **Class 3 — Scale and Performance**: partial. Content-addressed parse and
-  render caches and bounded parallel/staged execution are implemented; the
-  compiled-template cache (PERF-1) is tracked in
-  https://github.com/metanorma/metanorma-plugin-lutaml/issues/489[metanorma-plugin-lutaml#489].
+* **Class 3 — Scale and Performance**: full. Process-wide compiled-template
+  and partial cache (PERF-1, via
+  https://github.com/metanorma/metanorma-plugin-lutaml/pull/490[metanorma-plugin-lutaml#490]),
+  content-addressed parse and render caches (PERF-2), and bounded
+  parallel/staged execution (PERF-4).
 
 Verification corpora: https://github.com/metanorma/mn-samples-expressdocs[mn-samples-expressdocs]
 (the ~3-minute release-gate harness) and
