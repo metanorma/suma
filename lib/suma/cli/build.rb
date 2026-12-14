@@ -107,7 +107,11 @@ module Suma
       end
 
       def schemas_all_path(manifest, options)
-        options[:schemas_all_path] || manifest.gsub("metanorma", "schemas")
+        return options[:schemas_all_path] if options[:schemas_all_path]
+
+        dir = File.dirname(manifest)
+        base = File.basename(manifest).gsub("metanorma", "schemas")
+        dir == "." ? base : File.join(dir, base)
       end
 
       def processor_options(options)

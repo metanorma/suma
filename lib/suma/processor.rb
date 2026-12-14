@@ -48,53 +48,121 @@ module Suma
     end
 
     def run
-      Utils.log "Current directory: #{Dir.getwd}, writing #{schemas_all_path}..."
+      site_root = prepare_paths
+      Dir.chdir(site_root) do
+        Utils.log "Current directory: #{Dir.getwd}, " \
+                  "writing #{@resolved_schemas_all_path}..."
 
-      collection_config = export_schema_config
+        site_config = Suma::SiteConfig::Config.from_file(@manifest_path)
 
-      if @compile_flag
-        Utils.log "Compiling schema collection..."
-        compile_schema(schemas_all_path, collection_config)
+        if standalone_documents?(site_config)
+          run_standalone(site_config)
+        else
+          run_collection(site_config)
+        end
 
-        compile_collection(collection_config, output_directory)
+        write_provenance
+        nil
       end
-
-      write_provenance
-      nil
     end
 
     private
 
+    def prepare_paths
+      site_root = File.dirname(File.expand_path(metanorma_yaml_path))
+      @manifest_path = File.basename(metanorma_yaml_path)
+      @resolved_schemas_all_path = resolve_caller_path(schemas_all_path,
+                                                       site_root)
+      @resolved_provenance_file = expand_optional(@provenance_file)
+      @resolved_sign_key = expand_optional(@sign_key)
+      @resolved_state_file = expand_optional(@state_file)
+      site_root
+    end
+
+    def resolve_caller_path(path, site_root)
+      expanded = File.expand_path(path)
+      if expanded.start_with?("#{site_root}#{File::SEPARATOR}")
+        expanded.delete_prefix("#{site_root}#{File::SEPARATOR}")
+      else
+        expanded
+      end
+    end
+
+    def expand_optional(path)
+      path ? File.expand_path(path) : nil
+    end
+
+    def standalone_documents?(site_config)
+      files = site_config.metanorma&.source&.files || []
+      files.any? && files.all? { |path| path.end_with?(".adoc") }
+    end
+
+    def run_standalone(site_config)
+      @standalone_sources = site_config.metanorma.source.files
+      return unless @compile_flag
+
+      compiler = Metanorma::Compile.new
+      @standalone_sources.each do |doc_path|
+        Utils.log "Compiling standalone document: #{doc_path}..."
+        compiler.compile(doc_path, **standalone_compile_options(doc_path))
+      end
+    end
+
+    def standalone_compile_options(doc_path)
+      compile_flags.merge(
+        output_dir: File.dirname(doc_path),
+        base_dir: Dir.getwd,
+      )
+    end
+
+    def run_collection(site_config)
+      collection_config = export_schema_config(site_config)
+
+      return unless @compile_flag
+
+      Utils.log "Compiling schema collection..."
+      compile_schema(@resolved_schemas_all_path, collection_config)
+      compile_collection(collection_config, output_directory)
+    end
+
     def write_provenance
-      return unless @provenance_file
+      return unless @resolved_provenance_file
 
       Provenance.write(
-        @provenance_file,
+        @resolved_provenance_file,
         inputs: provenance_inputs,
         outputs: provenance_outputs,
         exclude: provenance_excludes,
       )
       if @sign_method
         signature = Provenance.sign(
-          @provenance_file, method: @sign_method, key: @sign_key
+          @resolved_provenance_file, method: @sign_method, key: @resolved_sign_key
         )
         Utils.log "Signed build provenance (#{@sign_method}): #{signature}"
       end
-      Utils.log "Wrote build provenance: #{@provenance_file}"
+      Utils.log "Wrote build provenance: #{@resolved_provenance_file}"
     end
 
     def provenance_inputs
-      [@metanorma_yaml_path, @schemas_all_path] + schema_source_paths
+      if @standalone_sources
+        [@manifest_path] + @standalone_sources
+      else
+        [@manifest_path, @resolved_schemas_all_path] + schema_source_paths
+      end
     end
 
     def schema_source_paths
-      manifest = Expressir::SchemaManifest.from_file(@schemas_all_path)
+      manifest = Expressir::SchemaManifest.from_file(@resolved_schemas_all_path)
       manifest.schemas.map { |entry| entry.path.to_s }
     end
 
     def provenance_outputs
-      [COLLECTION_OUTPUT_PATH, "plain_schemas", "schema_docs",
-       @output_directory]
+      if @standalone_sources
+        @standalone_sources.map { |path| File.dirname(path) }.uniq
+      else
+        [COLLECTION_OUTPUT_PATH, "plain_schemas", "schema_docs",
+         @output_directory]
+      end
     end
 
     # Build metadata that is not site content: the site freshness state, the
@@ -110,9 +178,9 @@ module Suma
     end
 
     def provenance_artifacts
-      return [] unless @provenance_file
+      return [] unless @resolved_provenance_file
 
-      base = File.expand_path(@provenance_file)
+      base = @resolved_provenance_file
       [base, "#{base}.minisig", "#{base}.bundle"]
     end
 
@@ -122,9 +190,7 @@ module Suma
       full == output || full.start_with?("#{output}#{File::SEPARATOR}")
     end
 
-    def export_schema_config
-      site_config = Suma::SiteConfig::Config.from_file(metanorma_yaml_path)
-
+    def export_schema_config(site_config)
       collection_config_path = site_config.metanorma.source.files.first
       collection_config = Suma::CollectionConfig.from_file(collection_config_path)
       collection_config.path = collection_config_path
@@ -132,8 +198,9 @@ module Suma
       traverser = ManifestTraverser.new(collection_config.manifest)
       traverser.expand_schemas_only("schema_docs")
 
-      exported_schema_config = traverser.export_schema_config(schemas_all_path)
-      exported_schema_config.path = schemas_all_path
+      exported_schema_config =
+        traverser.export_schema_config(@resolved_schemas_all_path)
+      exported_schema_config.path = @resolved_schemas_all_path
       exported_schema_config.to_file
 
       collection_config
@@ -148,7 +215,7 @@ module Suma
         options: {
           annotations: false,
           incremental: @incremental,
-          state_file: @state_file,
+          state_file: @resolved_state_file,
           jobs: @jobs,
           no_valid: @no_valid,
           ext: @ext,
@@ -231,9 +298,9 @@ module Suma
 
     def site_build
       @site_build ||= SiteBuild.new(
-        root: File.dirname(File.expand_path(metanorma_yaml_path)),
+        root: Dir.getwd,
         output_directory: output_directory,
-        inputs: [schemas_all_path],
+        inputs: [@resolved_schemas_all_path || schemas_all_path],
       )
     end
 
