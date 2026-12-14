@@ -27,6 +27,30 @@ to build the following artifacts:
 * Reproducible outputs with verifiable, optionally signed provenance
 * Integration with the Metanorma ecosystem
 
+== EXPRESSdocs conformance
+
+Suma is a conforming implementation of the EXPRESSdocs publishing framework
+(ELF 5007, https://github.com/expresslang/docs[sources/expressdocs-framework]).
+
+Claimed conformance classes (ELF 5007, clause 10):
+
+* **Class 1 — Core**: full. Project layout, collection manifest handling,
+  template contract, anchor and reference semantics, build outputs, and
+  byte-identical determinism (deterministic manifest identifiers and
+  canonicalized outputs).
+* **Class 2 — Delivery and Verification**: full. `svgmap` hotspot binding,
+  staged/sharded build and assembly, and expectations-gated delivery
+  verification (`suma delivery verify`).
+* **Class 3 — Scale and Performance**: partial. Content-addressed parse and
+  render caches and bounded parallel/staged execution are implemented; the
+  compiled-template cache (PERF-1) is pending on
+  https://github.com/metanorma/metanorma-plugin-lutaml/issues/489[metanorma-plugin-lutaml#489].
+
+Verification corpora: https://github.com/metanorma/mn-samples-expressdocs[mn-samples-expressdocs]
+(the ~3-minute release-gate harness) and
+https://github.com/metanorma/iso-10303[iso-10303] (the production ISO 10303
+integration surface, gated by `suma delivery verify` expectations).
+
 == Installation
 
 [source,sh]
