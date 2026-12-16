@@ -2,6 +2,7 @@
 
 require "digest"
 require "fileutils"
+require "zlib"
 
 module Suma
   # Content-addressed, on-disk cache of build artifacts derived from EXPRESS
@@ -69,14 +70,17 @@ module Suma
 
       @counter_lock.synchronize { @hits += 1 }
       # Local build cache only; never point SchemaCache at an untrusted path.
-      Marshal.load(File.binread(path)) # rubocop:disable Security/MarshalLoad
+      Marshal.load(Zlib::Inflate.inflate(File.binread(path))) # rubocop:disable Security/MarshalLoad
     end
 
     # Cache a parsed Expressir repository for +source+.
     def store_parsed(source, repository)
       path = parsed_entry_path(source)
       FileUtils.mkdir_p(@directory)
-      write_atomically(path, Marshal.dump(repository))
+      # A parsed repository is large and repetitive: the lightest level takes
+      # it to about a ninth of its size for little time.
+      write_atomically(path, Zlib::Deflate.deflate(Marshal.dump(repository),
+                                                   Zlib::BEST_SPEED))
       path
     end
 
@@ -108,7 +112,7 @@ module Suma
 
     def parsed_key(source)
       "#{Digest::SHA256.hexdigest(source)}-#{expressir_version}-" \
-        "#{model_version}-#{marshal_version}.parsed"
+        "#{model_version}-#{marshal_version}.parsed.z"
     end
 
     def expressir_version
