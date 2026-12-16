@@ -57,6 +57,13 @@ RSpec.describe Suma::SchemaCache do
     let(:source) { File.read(fixture, encoding: "UTF-8") }
     let(:repository) { Expressir::Express::Parser.from_file(fixture) }
 
+    it "stores a parsed repository compressed" do
+      cache.store_parsed(source, repository)
+
+      expect(File.size(cache.parsed_entry_path(source)))
+        .to be < Marshal.dump(repository).bytesize / 2
+    end
+
     it "round-trips a parsed repository" do
       cache.store_parsed(source, repository)
       restored = described_class.new(cache_dir).fetch_parsed(source)
