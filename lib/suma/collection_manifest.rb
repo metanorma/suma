@@ -11,6 +11,12 @@ module Suma
   # attributes, YAML mappings, and the `schema_config` slot populated by
   # SchemaDiscovery. Tree-walking logic lives in ManifestTraverser; schema
   # I/O lives in SchemaDiscovery.
+  #
+  # @deprecated Legacy manifest model retained for migration. New callers
+  #   should use the collection graph domain: Suma::CollectionGraph for
+  #   schema corpora (Suma::CollectionGraph::CorpusGraphAdapter) and legacy
+  #   manifest lowering (Suma::CollectionGraph::LegacyManifestAdapter)
+  #   instead of extending this manifest model.
   class CollectionManifest < Metanorma::Collection::Config::Manifest
     attribute :schemas_only, Lutaml::Model::Type::Boolean
     attribute :entry, CollectionManifest, collection: true,

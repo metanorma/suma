@@ -1,0 +1,11 @@
+SCHEMA beta_schema;
+
+USE FROM alpha_schema (widget);
+REFERENCE FROM alpha_schema (label);
+
+ENTITY beta_widget;
+  base : widget;
+  tag  : label;
+END_ENTITY;
+
+END_SCHEMA;

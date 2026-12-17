@@ -1,0 +1,6 @@
+---
+schemas:
+  alpha_schema:
+    path: alpha_schema.exp
+  beta_schema:
+    path: beta_schema.exp

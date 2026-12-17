@@ -21,6 +21,7 @@ module Suma
   autoload :CollectionConfig,       "suma/collection_config"
   autoload :CorpusGraph,            "suma/corpus_graph"
   autoload :CollectionManifest,     "suma/collection_manifest"
+  autoload :CollectionGraph,        "suma/collection_graph"
   autoload :EengineConverter,       "suma/eengine_converter"
   autoload :GcrPackage,             "suma/gcr_package"
   autoload :ExpressReformatter,     "suma/express_reformatter"

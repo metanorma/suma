@@ -1,0 +1,23 @@
+SCHEMA alpha_schema;
+
+CONSTANT
+  max_count : INTEGER := 10;
+END_CONSTANT;
+
+TYPE label = STRING;
+END_TYPE;
+
+ENTITY widget;
+  name : label;
+END_ENTITY;
+
+FUNCTION measure(input : INTEGER) : INTEGER;
+  measure := input + 1;
+END_FUNCTION;
+
+RULE widget_rule FOR (widget);
+WHERE
+  WR1: SIZEOF(QUERY(item <* widget | item.name <> '')) = 0;
+END_RULE;
+
+END_SCHEMA;

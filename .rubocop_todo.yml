@@ -278,6 +278,7 @@ RSpec/ContextWording:
 # Configuration parameters: Max, CountAsOne.
 RSpec/ExampleLength:
   Exclude:
+    - 'spec/suma/collection_graph/**/*'
     - 'spec/suma/svgmap_validator_spec.rb'
     - 'spec/suma/delivery/part_union_spec.rb'
     - 'spec/suma/delivery/expectations_spec.rb'
@@ -382,6 +383,7 @@ RSpec/MessageSpies:
 # Configuration parameters: Max.
 RSpec/MultipleExpectations:
   Exclude:
+    - 'spec/suma/collection_graph/**/*'
     - 'spec/suma/svgmap_validator_spec.rb'
     - 'spec/suma/delivery/part_union_spec.rb'
     - 'spec/suma/delivery/expectations_spec.rb'
@@ -479,6 +481,7 @@ RSpec/StubbedMock:
 # Configuration parameters: Max.
 RSpec/MultipleMemoizedHelpers:
   Exclude:
+    - 'spec/suma/collection_graph/**/*'
     - 'spec/suma/ifc_profile_pipeline_spec.rb'
     - 'spec/suma/gcr_package_spec.rb'
     - 'spec/suma/provenance_spec.rb'
