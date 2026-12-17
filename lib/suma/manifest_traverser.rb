@@ -16,6 +16,12 @@ module Suma
   #
   # Schema-config loading and doc-entry construction are delegated to
   # SchemaDiscovery so this class owns traversal, not schema I/O.
+  #
+  # @deprecated Legacy manifest traversal retained for migration. Migrate
+  #   callers to Suma::CollectionGraph: schema corpora lower through
+  #   Suma::CollectionGraph::CorpusGraphAdapter and legacy manifest trees
+  #   through Suma::CollectionGraph::LegacyManifestAdapter. Do not extend
+  #   this traversal for new behavior.
   class ManifestTraverser
     attr_reader :manifest
 

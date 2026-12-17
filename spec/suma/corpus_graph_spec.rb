@@ -122,4 +122,32 @@ RSpec.describe Suma::CorpusGraph do
       expect(graph.dependents_of("broken_schema")).to eq([])
     end
   end
+
+  describe "declaration and interface metadata" do
+    it "exposes declared elements in declaration order with kinds" do
+      elements = graph.schema_elements("ap_gizmo_arm")
+
+      expect(elements.map { |element| [element.id, element.kind] })
+        .to eq([["ap_gizmo", "entity"]])
+      record = graph.schema_record("ap_gizmo_arm")
+      expect(record.id).to eq("ap_gizmo_arm")
+      expect(record.normalized_id).to eq("ap_gizmo_arm")
+      expect(graph.schema_source_path("ap_gizmo_arm")).to end_with(
+        "ap_publication/schemas/applications/ap_gizmo/ap_gizmo_arm.exp",
+      )
+    end
+
+    it "exposes interface edges with items and renames" do
+      manifest = File.expand_path(
+        "../fixtures/closure/interface_cascade/schemas.yaml", __dir__
+      )
+      cascade = described_class.from_manifest(manifest)
+      edge = cascade.interface_edges("g_schema").first
+
+      expect([edge.kind, edge.target, edge.items]).to eq(
+        ["USE", "a_schema", ["renamed_thing"]],
+      )
+      expect(edge.renames).to eq("renamed_thing" => "thing")
+    end
+  end
 end

@@ -13,25 +13,53 @@ module Suma
   # change-impact analysis (S3) and dependency-driven builds (S6). Nodes are
   # schemas and their declared elements; edges are USE/REFERENCE interfaces.
   class CorpusGraph
-    # One USE/REFERENCE import: the target schema, its kind, and the named
-    # items (renames already applied — the visible name is +items+).
-    InterfaceEdge = Struct.new(:kind, :target, :items, keyword_init: true)
+    # One USE/REFERENCE import: the target schema, its kind, the named
+    # items (renames already applied — the visible name is +items+), and
+    # the rename map (visible name => original name).
+    InterfaceEdge = Struct.new(:kind, :target, :items, :renames,
+                               keyword_init: true)
+
+    # A schema declaration: its declared id, element kind and 1-based
+    # declaration order within the schema.
+    ElementRecord = Struct.new(:id, :kind, :order, keyword_init: true)
+
+    # Schema metadata: declared id, normalized key and source file path.
+    SchemaRecord = Struct.new(:id, :normalized_id, :source_path,
+                              keyword_init: true)
+
+    ELEMENT_KINDS = {
+      "Expressir::Model::Declarations::Entity" => "entity",
+      "Expressir::Model::Declarations::Type" => "type",
+      "Expressir::Model::Declarations::Function" => "function",
+      "Expressir::Model::Declarations::Rule" => "rule",
+      "Expressir::Model::Declarations::Constant" => "constant",
+      "Expressir::Model::Declarations::Procedure" => "procedure",
+      "Expressir::Model::Declarations::SubtypeConstraint" =>
+        "subtype-constraint",
+      "Expressir::Model::Declarations::RemarkItem" => "remark-item",
+      "Expressir::Model::DataTypes::EnumerationItem" => "enumeration-item",
+    }.freeze
 
     EMPTY_VISIBLE = {}.freeze
 
     attr_reader :schema_ids
 
     def initialize(repositories)
-      @schemas = {}
-      @elements = {}
-      @interfaces = {}
-
+      initialize_tables
       repositories.each do |repo|
         repo.schemas.each { |schema| add_schema(schema) }
       end
       @schema_ids = @schemas.keys
       @visibility = build_visibility
       freeze
+    end
+
+    def initialize_tables
+      @schemas = {}
+      @elements = {}
+      @interfaces = {}
+      @schema_records = {}
+      @element_records = {}
     end
 
     # Parse every schema in a manifest and build the graph.
@@ -73,7 +101,39 @@ module Suma
     # @param schema_id [String]
     # @return [Array<String>] normalized ids of interface targets
     def interface_targets(schema_id)
-      (@interfaces[normalize(schema_id)] || []).map(&:target)
+      interface_edges(schema_id).map(&:target)
+    end
+
+    # Interface edges of +schema_id+ in declaration order.
+    #
+    # @param schema_id [String]
+    # @return [Array<InterfaceEdge>]
+    def interface_edges(schema_id)
+      @interfaces[normalize(schema_id)] || []
+    end
+
+    # Schema metadata for +schema_id+.
+    #
+    # @param schema_id [String]
+    # @return [SchemaRecord, nil]
+    def schema_record(schema_id)
+      @schema_records[normalize(schema_id)]
+    end
+
+    # Source file path of +schema_id+.
+    #
+    # @param schema_id [String]
+    # @return [String, nil]
+    def schema_source_path(schema_id)
+      schema_record(schema_id)&.source_path
+    end
+
+    # Declared elements of +schema_id+ in declaration order.
+    #
+    # @param schema_id [String]
+    # @return [Array<ElementRecord>]
+    def schema_elements(schema_id)
+      @element_records[normalize(schema_id)] || []
     end
 
     # Transitive interface closure: every schema +schema_id+ depends on,
@@ -114,33 +174,67 @@ module Suma
     def add_schema(schema)
       key = normalize(schema.id)
       @schemas[key] = true
-      @elements[key] = declared_elements(schema)
+      records = declared_element_records(schema)
+      @element_records[key] = records
+      @elements[key] = records.to_h { |record| [normalize(record.id), true] }
+      @schema_records[key] = build_schema_record(schema, key)
       @interfaces[key] = Array(schema.interfaces).filter_map do |interface|
         build_edge(interface)
       end
+    end
+
+    def build_schema_record(schema, key)
+      SchemaRecord.new(
+        id: schema.id,
+        normalized_id: key,
+        source_path: schema.file&.to_s,
+      )
     end
 
     def build_edge(interface)
       target = interface.schema&.id
       return nil unless target
 
-      items = Array(interface.items).filter_map do |item|
-        item.id || (item.ref.id if item.ref.respond_to?(:id))
-      end
+      items, renames = interface_items(interface)
       InterfaceEdge.new(kind: interface.kind.to_s,
                         target: normalize(target),
-                        items: items)
+                        items: items,
+                        renames: renames)
     end
 
-    def declared_elements(schema)
-      index = {}
-      Array(schema.children).each do |element|
-        if element.respond_to?(:id) && element.id
-          index[normalize(element.id)] =
-            true
-        end
+    def interface_items(interface)
+      items = []
+      renames = {}
+      Array(interface.items).each do |item|
+        collect_interface_item(item, items, renames)
       end
-      index
+      [items, renames]
+    end
+
+    def collect_interface_item(item, items, renames)
+      reference = item.ref&.id
+      visible = item.id || reference
+      return unless visible
+
+      items << visible
+      renames[visible] = reference if reference && visible != reference
+    end
+
+    def declared_element_records(schema)
+      Array(schema.children).each_with_index.filter_map do |element, index|
+        id = element.id
+        next unless id
+
+        ElementRecord.new(id: id, kind: element_kind(element),
+                          order: index + 1)
+      end
+    end
+
+    def element_kind(element)
+      ELEMENT_KINDS.fetch(element.class.name) do
+        element.class.name.split("::").last
+          .gsub(/([a-z\d])([A-Z])/, '\1-\2').downcase
+      end
     end
 
     # EXPRESS interface visibility (ISO 10303-11 §13.3): a schema sees its
