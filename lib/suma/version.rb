@@ -1,5 +1,5 @@
 # frozen_string_literal: true
 
 module Suma
-  VERSION = "0.5.77"
+  VERSION = "0.5.78"
 end
