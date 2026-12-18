@@ -14,6 +14,8 @@ module Suma
                 collection: true, default: -> { [] }
       attribute :payload, PayloadReference
       attribute :metadata, :hash, default: -> { {} }
+      attribute :diagnostics, Diagnostic, collection: true,
+                                          default: -> { [] }
 
       yaml do
         map "id", to: :id
@@ -24,6 +26,7 @@ module Suma
         map "source_bindings", to: :source_bindings
         map "payload", to: :payload
         map "metadata", to: :metadata
+        map "diagnostics", to: :diagnostics
       end
 
       json do
@@ -35,10 +38,29 @@ module Suma
         map "source_bindings", to: :source_bindings
         map "payload", to: :payload
         map "metadata", to: :metadata
+        map "diagnostics", to: :diagnostics
       end
 
       def canonical_id
         identity&.canonical || id
+      end
+
+      # Identity key used to deduplicate nodes across merged graphs: the
+      # canonical identity plus the variant axes that tell two views of
+      # the same identity apart.
+      def identity_key
+        [canonical_id.to_s, variant_key]
+      end
+
+      # Attach a diagnostic to this node: the contextual node the
+      # erroneous content contributes to (metanorma/suma#297).
+      def attach_diagnostic(diagnostic)
+        diagnostics << diagnostic
+        self
+      end
+
+      def errors
+        diagnostics.select(&:error?)
       end
 
       def aliases

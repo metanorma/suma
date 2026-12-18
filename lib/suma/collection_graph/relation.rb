@@ -12,6 +12,7 @@ module Suma
       DERIVATION_TYPES = %w[derived-from derivation].freeze
       ATTACHMENT_TYPES = %w[attachment-of attaches].freeze
       LIFECYCLE_TYPES = %w[amends supersedes reaffirms alias-of].freeze
+      DOCUMENT_TYPES = %w[document-schema].freeze
 
       attribute :type, :string
       attribute :from, :string
@@ -56,6 +57,10 @@ module Suma
 
       def lifecycle?
         LIFECYCLE_TYPES.include?(type.to_s)
+      end
+
+      def document?
+        DOCUMENT_TYPES.include?(type.to_s)
       end
 
       def merge_key
