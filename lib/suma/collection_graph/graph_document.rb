@@ -16,6 +16,8 @@ module Suma
       attribute :nodes, Node, collection: true, default: -> { [] }
       attribute :relations, Relation, collection: true, default: -> { [] }
       attribute :metadata, :hash, default: -> { {} }
+      attribute :diagnostics, Diagnostic, collection: true,
+                                          default: -> { [] }
 
       def initialize(attributes = {})
         super({ schema_version: SCHEMA_VERSION }.merge(attributes || {}))
@@ -26,6 +28,7 @@ module Suma
         map "nodes", to: :nodes
         map "relations", to: :relations
         map "metadata", to: :metadata
+        map "diagnostics", to: :diagnostics
       end
 
       json do
@@ -33,6 +36,7 @@ module Suma
         map "nodes", to: :nodes
         map "relations", to: :relations
         map "metadata", to: :metadata
+        map "diagnostics", to: :diagnostics
       end
 
       def add_node(node)
@@ -55,6 +59,30 @@ module Suma
                        role: role, metadata: metadata || {}),
         )
         self
+      end
+
+      # Merge +other+ into this graph by node identity: a node whose id
+      # or (canonical identity, variant) already exists is not duplicated,
+      # relations are added once per merge key, and metadata keys already
+      # present here win. Compose document, schema and derived graphs over
+      # shared identity this way — one attachment or schema node can carry
+      # many incoming relations without duplicated entries.
+      def merge!(other)
+        return self if other.nil?
+
+        merge_nodes!(other.nodes)
+        merge_relations!(other.relations)
+        merge_metadata!(other.metadata)
+        self
+      end
+
+      # Non-mutating merge: a new document holding both graphs' nodes and
+      # relations, deduplicated by identity.
+      def merge(other)
+        GraphDocument.new(
+          nodes: nodes.dup, relations: relations.dup,
+          metadata: metadata.dup, diagnostics: diagnostics.dup
+        ).merge!(other)
       end
 
       def node_by_id(id)
@@ -118,13 +146,114 @@ module Suma
           .sort
       end
 
-      def validate
-        diagnostics = []
-        validate_node_identities(diagnostics)
-        validate_aliases(diagnostics)
-        validate_relations(diagnostics)
-        validate_structural_cycles(diagnostics)
-        ValidationResult.new(diagnostics: diagnostics)
+      # Relations leaving +reference+ (resolved to its node).
+      def outgoing_relations(reference)
+        node = resolve(reference)
+        return [] if node.nil?
+
+        relations.select do |relation|
+          reference_id(relation.from) == node.id
+        end
+      end
+
+      # Relations pointing at +reference+ — the many incoming relations an
+      # attachment or schema node carries.
+      def incoming_relations(reference)
+        node = resolve(reference)
+        return [] if node.nil?
+
+        relations.select do |relation|
+          reference_id(relation.to) == node.id
+        end
+      end
+
+      # Nodes derived from +reference+ (the schema-doc / concept layer),
+      # optionally restricted to one derivation role.
+      def derived_nodes_of(reference, role: nil)
+        incoming_relations(reference)
+          .select(&:derivation?)
+          .select { |relation| role.nil? || relation.role.to_s == role.to_s }
+          .filter_map { |relation| resolve(relation.from) }
+          .uniq(&:id)
+      end
+
+      # Schema-entity nodes a document node references through its
+      # document-schema links.
+      def referenced_entities(reference)
+        outgoing_relations(reference)
+          .select(&:document?)
+          .flat_map { |relation| contained_elements(relation.to) }
+          .select { |node| node.kind.to_s == "schema-entity" }
+          .uniq(&:id)
+      end
+
+      # Unresolved relation endpoints — the graph analogue of the
+      # referential-closure gate.
+      def closure_violations
+        validate.diagnostics.select do |finding|
+          finding.code == "unresolved_relation_target"
+        end
+      end
+
+      def closed?
+        closure_violations.empty?
+      end
+
+      # Change-impact invalidation (issue #295): given a changed schema or
+      # declared-element node, every node invalidated by the change —
+      # dependent schemas, their declarations, derived schema docs and
+      # concepts, and the documents referencing them.
+      def change_impact(reference)
+        changed = resolve(reference)
+        changed_id = changed ? changed.id.to_s : reference.to_s
+        schemas = affected_schemas_for(changed)
+        collections = impact_collections(changed, schemas)
+        impact_report(changed_id, schemas, collections)
+      end
+
+      def invalidated_nodes(reference)
+        change_impact(reference)["invalidated_nodes"]
+      end
+
+      # Attach a diagnostic to the contextual node it concerns
+      # (metanorma/suma#297): the subject reference resolves to a node and
+      # the finding attaches to that node; an unresolvable subject stays on
+      # the graph-level diagnostics list.
+      def attach_diagnostic(reference, diagnostic)
+        node = resolve(reference)
+        list = node ? node.diagnostics : diagnostics
+        unless list.any? { |existing| duplicate_finding?(existing, diagnostic) }
+          list << diagnostic
+        end
+        self
+      end
+
+      def attach_diagnostics(findings)
+        Array(findings).each do |finding|
+          attach_diagnostic(finding.subject, finding)
+        end
+        self
+      end
+
+      def diagnostics_for(reference)
+        node = resolve(reference)
+        return node.diagnostics if node
+
+        diagnostics.select { |d| d.subject.to_s == reference.to_s }
+      end
+
+      def all_diagnostics
+        diagnostics + nodes.flat_map(&:diagnostics)
+      end
+
+      def validate(attach: false)
+        findings = []
+        validate_node_identities(findings)
+        validate_aliases(findings)
+        validate_relations(findings)
+        validate_structural_cycles(findings)
+        attach_diagnostics(findings) if attach
+        ValidationResult.new(diagnostics: findings)
       end
 
       def valid?
@@ -132,6 +261,139 @@ module Suma
       end
 
       private
+
+      def existing_identity_node(node)
+        nodes.find do |candidate|
+          candidate.id.to_s == node.id.to_s ||
+            identity_key_match?(candidate, node)
+        end
+      end
+
+      def identity_key_match?(left, right)
+        !left.canonical_id.to_s.empty? &&
+          left.identity_key == right.identity_key
+      end
+
+      def relation_exists?(relation)
+        relations.any? do |candidate|
+          candidate.merge_key == relation.merge_key
+        end
+      end
+
+      def duplicate_finding?(left, right)
+        left.code == right.code && left.subject == right.subject &&
+          left.message == right.message
+      end
+
+      def affected_schemas_for(changed)
+        return [] if changed.nil?
+
+        kind = changed.kind.to_s
+        if kind == "schema"
+          dependents_of(changed.id)
+        elsif kind.start_with?("schema-")
+          owner = schema_owner_of(changed)
+          owner.empty? ? [] : dependents_of(owner)
+        else
+          []
+        end
+      end
+
+      def schema_owner_of(node)
+        metadata_id = node.metadata_value("schema_id")
+        return metadata_id.to_s unless metadata_id.to_s.empty?
+
+        node.id.to_s.split(".").first.to_s
+      end
+
+      def affected_elements_for(changed, schemas)
+        elements = schemas.flat_map { |id| contained_elements(id) }
+        elements << changed if changed_element?(changed)
+        elements.uniq(&:id)
+      end
+
+      def changed_element?(changed)
+        kind = changed&.kind.to_s
+        kind.start_with?("schema-") && kind != Derivation::SCHEMA_DOC_KIND
+      end
+
+      def impact_collections(changed, schemas)
+        elements = affected_elements_for(changed, schemas)
+        {
+          elements: elements,
+          concepts: concepts_for(elements),
+          docs: schema_docs_for(schemas),
+          documents: affected_documents_for(schemas),
+        }
+      end
+
+      def concepts_for(elements)
+        elements.flat_map do |node|
+          derived_nodes_of(node.id, role: Derivation::CONCEPT_ROLE)
+        end
+      end
+
+      def schema_docs_for(schemas)
+        schemas.flat_map do |schema_id|
+          derived_nodes_of(schema_id, role: Derivation::SCHEMA_DOC_ROLE)
+        end
+      end
+
+      def impact_report(changed_id, schemas, collections)
+        report_fields(changed_id, schemas, collections).merge(
+          "invalidated_nodes" => invalidated_list(
+            changed_id, schemas, collections
+          ),
+        )
+      end
+
+      def report_fields(changed_id, schemas, collections)
+        {
+          "changed" => changed_id,
+          "affected_schemas" => schemas,
+          "affected_elements" => element_ids(collections[:elements]),
+          "affected_concepts" => element_ids(collections[:concepts]),
+          "affected_schema_docs" => element_ids(collections[:docs]),
+          "affected_documents" => element_ids(collections[:documents]),
+        }
+      end
+
+      def merge_nodes!(other_nodes)
+        other_nodes.each do |node|
+          nodes << node unless existing_identity_node(node)
+        end
+      end
+
+      def merge_relations!(other_relations)
+        other_relations.each do |relation|
+          relations << relation unless relation_exists?(relation)
+        end
+      end
+
+      def merge_metadata!(other_metadata)
+        other_metadata.each do |key, value|
+          metadata[key] = value unless metadata.key?(key)
+        end
+      end
+
+      def affected_documents_for(schemas)
+        schemas.flat_map do |schema_id|
+          incoming_relations(schema_id)
+            .select(&:document?)
+            .filter_map { |relation| resolve(relation.from) }
+        end.uniq(&:id)
+      end
+
+      def element_ids(items)
+        items.map(&:id).uniq.sort
+      end
+
+      def invalidated_list(changed_id, schemas, collections)
+        ids = [changed_id] + schemas + collections.values.flat_map do |nodes|
+          element_ids(nodes)
+        end
+        ids.compact.reject(&:empty?).uniq.sort
+      end
 
       def structural_relations_for(source)
         relations.each_with_index.select do |relation, _index|

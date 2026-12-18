@@ -22,6 +22,9 @@ module Suma
     autoload :CorpusGraphAdapter, "suma/collection_graph/corpus_graph_adapter"
     autoload :LegacyManifestAdapter,
              "suma/collection_graph/legacy_manifest_adapter"
+    autoload :Derivation, "suma/collection_graph/derivation"
+    autoload :Linker, "suma/collection_graph/linker"
+    autoload :Views, "suma/collection_graph/views"
 
     module_function
 
@@ -43,6 +46,41 @@ module Suma
     # @return [Suma::CollectionGraph::GraphDocument]
     def from_manifest(manifest_file, **)
       CorpusGraphAdapter.from_manifest(manifest_file, **)
+    end
+
+    # Compose the full collection graph: lower +manifest+ (a legacy
+    # CollectionManifest tree) into document and attachment nodes, merge
+    # the +schema_graph+ (a CorpusGraph or GraphDocument) by node identity,
+    # link documents to schemas, and derive the schema-doc and concept
+    # layers.
+    #
+    # @param manifest [Suma::CollectionManifest]
+    # @param schema_graph [Suma::CorpusGraph, GraphDocument]
+    # @param urn [String, nil] corpus URN base
+    # @return [GraphDocument]
+    def build_collection(manifest, schema_graph, urn: nil)
+      document = LegacyManifestAdapter.new(manifest).to_graph
+      linked = Linker.new(document,
+                          corpus_document(schema_graph, urn: urn)).to_graph
+      Derivation.new(linked, urn: urn).to_graph
+    end
+
+    # Derive the schema-doc and concept layers over an existing graph
+    # document (in place; returns the same document).
+    #
+    # @param document [GraphDocument]
+    # @param urn [String, nil] corpus URN base
+    # @return [GraphDocument]
+    def derive(document, urn: nil)
+      Derivation.new(document, urn: urn).to_graph
+    end
+
+    def corpus_document(schema_graph, urn: nil)
+      if schema_graph.is_a?(Suma::CorpusGraph)
+        CorpusGraphAdapter.new(schema_graph, urn: urn).to_graph
+      else
+        schema_graph
+      end
     end
   end
 end
