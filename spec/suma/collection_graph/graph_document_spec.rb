@@ -166,4 +166,58 @@ RSpec.describe Suma::CollectionGraph::GraphDocument do
         .to eq("TEST_1")
     end
   end
+
+  describe "lookup index invalidation" do
+    def node(id, kind = "schema")
+      Suma::CollectionGraph::Node.new(
+        id: id, kind: kind, title: id,
+        identity: Suma::CollectionGraph::Identity.new(
+          canonical: "urn:test:tech:#{id}",
+        )
+      )
+    end
+
+    def relation(from, to)
+      Suma::CollectionGraph::Relation.new(
+        type: "schema-use", from: from, to: to, order: 1, role: "use",
+      )
+    end
+
+    it "sees nodes added after a lookup has built the index" do
+      doc = described_class.new
+      doc.add_node(node("first"))
+      expect(doc.resolve("first")).not_to be_nil
+
+      doc.add_node(node("second"))
+      expect(doc.resolve("second").id).to eq("second")
+      expect(doc.nodes_of_kind("schema").map(&:id)).to include("second")
+      expect(doc.node_by_id("second").id).to eq("second")
+    end
+
+    it "sees relations added after a relation lookup" do
+      doc = described_class.new
+      doc.add_node(node("a"))
+      doc.add_node(node("b"))
+      expect(doc.incoming_relations("b")).to be_empty
+      expect(doc.outgoing_relations("a")).to be_empty
+
+      doc.add_relation(relation("a", "b"))
+      expect(doc.incoming_relations("b").map(&:from)).to eq(["a"])
+      expect(doc.outgoing_relations("a").map(&:to)).to eq(["b"])
+      expect(doc.contained_elements("a")).to be_empty
+      expect(doc.interface_targets("a")).to eq(["b"])
+      expect(doc.dependents_of("b")).to eq(["a"])
+    end
+
+    it "recomputes closure after interface relations are added" do
+      doc = described_class.new
+      %w[a b c].each { |id| doc.add_node(node(id)) }
+      doc.add_relation(relation("b", "a"))
+      expect(doc.dependents_of("a")).to eq(["b"])
+
+      doc.add_relation(relation("c", "b"))
+      expect(doc.dependents_of("a")).to eq(%w[b c])
+      expect(doc.dependency_closure("c")).to eq(%w[b a])
+    end
+  end
 end

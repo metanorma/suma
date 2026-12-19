@@ -11,6 +11,7 @@ module Suma
                                 :diagnostics, keyword_init: true)
       CycleContext = Struct.new(:adjacency, :state, :stack, :seen,
                                 :diagnostics, keyword_init: true)
+      EMPTY_LIST = [].freeze
 
       attribute :schema_version, :string
       attribute :nodes, Node, collection: true, default: -> { [] }
@@ -41,11 +42,13 @@ module Suma
 
       def add_node(node)
         nodes << node
+        invalidate_indexes!
         self
       end
 
       def add_relation(relation)
         relations << relation
+        invalidate_indexes!
         self
       end
 
@@ -86,16 +89,16 @@ module Suma
       end
 
       def node_by_id(id)
-        nodes.find { |node| node.id.to_s == id.to_s }
+        id_index[id.to_s]
       end
 
       def resolve_all(reference)
-        return [] if reference.nil?
+        return EMPTY_LIST if reference.nil?
 
         ref = reference.to_s
-        return [] if ref.empty?
+        return EMPTY_LIST if ref.empty?
 
-        nodes.select { |node| node.matches_reference?(ref) }
+        reference_index.fetch(ref, EMPTY_LIST)
       end
 
       def resolve(reference)
@@ -104,7 +107,7 @@ module Suma
       end
 
       def nodes_of_kind(kind)
-        nodes.select { |node| node.kind.to_s == kind.to_s }
+        kind_index.fetch(kind.to_s, EMPTY_LIST)
       end
 
       # Structural children of a node (schema declarations, containment).
@@ -117,10 +120,7 @@ module Suma
 
       # Schema ids directly referenced by +schema_id+'s interface edges.
       def interface_targets(schema_id)
-        source = reference_id(schema_id)
-        relations.select do |relation|
-          relation.interface? && reference_id(relation.from) == source
-        end.map { |relation| reference_id(relation.to) }
+        interface_adjacency.fetch(reference_id(schema_id), EMPTY_LIST)
       end
 
       # Transitive interface closure matching Suma::CorpusGraph semantics.
@@ -140,31 +140,26 @@ module Suma
       # Reverse transitive interface closure matching CorpusGraph.
       def dependents_of(schema_id)
         target = reference_id(schema_id)
-        nodes_of_kind("schema").map(&:id)
-          .reject { |candidate| candidate == target }
-          .select { |candidate| dependency_closure(candidate).include?(target) }
-          .sort
+        dependents = reverse_closure(target)
+        schema_ids = schema_id_set
+        dependents.keys.select { |id| schema_ids.key?(id) }.sort
       end
 
       # Relations leaving +reference+ (resolved to its node).
       def outgoing_relations(reference)
         node = resolve(reference)
-        return [] if node.nil?
+        return EMPTY_LIST if node.nil?
 
-        relations.select do |relation|
-          reference_id(relation.from) == node.id
-        end
+        from_relations.fetch(node.id.to_s, EMPTY_LIST)
       end
 
       # Relations pointing at +reference+ — the many incoming relations an
       # attachment or schema node carries.
       def incoming_relations(reference)
         node = resolve(reference)
-        return [] if node.nil?
+        return EMPTY_LIST if node.nil?
 
-        relations.select do |relation|
-          reference_id(relation.to) == node.id
-        end
+        to_relations.fetch(node.id.to_s, EMPTY_LIST)
       end
 
       # Nodes derived from +reference+ (the schema-doc / concept layer),
@@ -262,22 +257,131 @@ module Suma
 
       private
 
-      def existing_identity_node(node)
-        nodes.find do |candidate|
-          candidate.id.to_s == node.id.to_s ||
-            identity_key_match?(candidate, node)
+      # Lookup indexes: every query above resolves references in O(1)
+      # against these lazily built maps instead of scanning all nodes and
+      # relations per lookup — the scan-based lookups were quadratic in the
+      # graph size (validate, closure, change impact).
+      def invalidate_indexes!
+        @reference_index = nil
+        @kind_index = nil
+        @id_index = nil
+        @interface_adjacency = nil
+        @reverse_interface_adjacency = nil
+        @from_relations = nil
+        @to_relations = nil
+        @structural_children_index = nil
+        self
+      end
+
+      def reference_index
+        @reference_index ||= begin
+          index = {}
+          nodes.each do |node|
+            node.references.each do |reference|
+              (index[reference.to_s] ||= []) << node
+            end
+          end
+          index.transform_values(&:freeze).freeze
         end
       end
 
-      def identity_key_match?(left, right)
-        !left.canonical_id.to_s.empty? &&
-          left.identity_key == right.identity_key
+      def kind_index
+        @kind_index ||= nodes.group_by { |node| node.kind.to_s }
+          .transform_values(&:freeze).freeze
       end
 
-      def relation_exists?(relation)
-        relations.any? do |candidate|
-          candidate.merge_key == relation.merge_key
+      def id_index
+        @id_index ||= nodes.each_with_object({}) do |node, index|
+          id = node.id.to_s
+          index[id] = node unless index.key?(id)
+        end.freeze
+      end
+
+      def interface_adjacency
+        @interface_adjacency ||=
+          relations.each_with_object({}) do |relation, index|
+            next unless relation.interface?
+
+            key = reference_id(relation.from)
+            (index[key] ||= []) << reference_id(relation.to)
+          end.transform_values(&:freeze).freeze
+      end
+
+      def reverse_interface_adjacency
+        @reverse_interface_adjacency ||=
+          interface_adjacency.each_with_object({}) do |(from, targets), index|
+            targets.each { |target| (index[target] ||= []) << from }
+          end.transform_values(&:freeze).freeze
+      end
+
+      def from_relations
+        @from_relations ||= relation_index(:from)
+      end
+
+      def to_relations
+        @to_relations ||= relation_index(:to)
+      end
+
+      def relation_index(side)
+        relations.each_with_object({}) do |relation, index|
+          key = reference_id(relation.public_send(side))
+          (index[key] ||= []) << relation
+        end.transform_values(&:freeze).freeze
+      end
+
+      def structural_children_index
+        @structural_children_index ||= sorted_structural_children
+      end
+
+      def sorted_structural_children
+        group_structural_relations.transform_values do |pairs|
+          pairs.sort_by { |relation, index| [order_value(relation), index] }
+            .map(&:first).freeze
+        end.freeze
+      end
+
+      def group_structural_relations
+        grouped = {}
+        relations.each_with_index do |relation, index|
+          next unless relation.structural?
+
+          key = reference_id(relation.from)
+          (grouped[key] ||= []) << [relation, index]
         end
+        grouped
+      end
+
+      def reverse_closure(target)
+        seen = {}
+        queue = [target]
+        extend_reverse_closure(queue, seen, target) until queue.empty?
+        seen
+      end
+
+      def extend_reverse_closure(queue, seen, target)
+        id = queue.shift
+        reverse_interface_adjacency.fetch(id, EMPTY_LIST).each do |dependent|
+          next if dependent == target || seen.key?(dependent)
+
+          seen[dependent] = true
+          queue << dependent
+        end
+      end
+
+      def schema_id_set
+        nodes_of_kind("schema").to_h { |node| [node.id.to_s, true] }
+      end
+
+      def identity_keys_for(list)
+        list.each_with_object({}) do |node, index|
+          next if node.canonical_id.to_s.empty?
+
+          index[node.identity_key] = true
+        end
+      end
+
+      def identity_duplicate?(identities, node)
+        !node.canonical_id.to_s.empty? && identities.key?(node.identity_key)
       end
 
       def duplicate_finding?(left, right)
@@ -359,14 +463,30 @@ module Suma
       end
 
       def merge_nodes!(other_nodes)
-        other_nodes.each do |node|
-          nodes << node unless existing_identity_node(node)
-        end
+        ids = nodes.to_h { |node| [node.id.to_s, true] }
+        identities = identity_keys_for(nodes)
+        other_nodes.each { |node| add_merged_node(node, ids, identities) }
+      end
+
+      def add_merged_node(node, ids, identities)
+        return if ids.key?(node.id.to_s) ||
+          identity_duplicate?(identities, node)
+
+        add_node(node)
+        ids[node.id.to_s] = true
+        return if node.canonical_id.to_s.empty?
+
+        identities[node.identity_key] = true
       end
 
       def merge_relations!(other_relations)
+        keys = relations.to_h { |relation| [relation.merge_key, true] }
         other_relations.each do |relation|
-          relations << relation unless relation_exists?(relation)
+          key = relation.merge_key
+          next if keys.key?(key)
+
+          add_relation(relation)
+          keys[key] = true
         end
       end
 
@@ -396,10 +516,7 @@ module Suma
       end
 
       def structural_relations_for(source)
-        relations.each_with_index.select do |relation, _index|
-          relation.structural? && reference_id(relation.from) == source
-        end.sort_by { |relation, index| [order_value(relation), index] }
-          .map(&:first)
+        structural_children_index.fetch(source.to_s, EMPTY_LIST)
       end
 
       def order_value(relation)

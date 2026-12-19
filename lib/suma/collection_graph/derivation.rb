@@ -58,7 +58,7 @@ module Suma
       private
 
       def entity_nodes
-        document.nodes.select { |node| node.kind.to_s == "schema-entity" }
+        document.nodes_of_kind("schema-entity")
       end
 
       def copy_bindings(bindings)
