@@ -105,16 +105,19 @@ module Suma
         private
 
         def grouped
-          entries = graph.nodes_of_kind("schema")
+          by_category = graph.nodes_of_kind("schema")
+            .group_by { |node| category_for(node) }
           SchemaCategory.for_profile(profile).filter_map do |category|
-            members = entries.select do |node|
-              SchemaCategory.for_schema(
-                id: schema_id(node), path: schema_path(node),
-                profile: profile
-              ) == category
-            end
-            [category, members] unless members.empty?
+            members = by_category[category]
+            [category, members] unless members.nil? || members.empty?
           end
+        end
+
+        def category_for(node)
+          SchemaCategory.for_schema(
+            id: schema_id(node), path: schema_path(node),
+            profile: profile
+          )
         end
 
         def schema_id(node)
