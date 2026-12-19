@@ -93,11 +93,24 @@ module Suma
       def metadata_value(key)
         return nil if metadata.nil? || key.nil?
 
-        key.to_s.split(".").reduce(metadata) do |current, part|
+        key = key.to_s
+        if key.include?(".")
+          nested_metadata_value(metadata, key)
+        else
+          metadata_lookup(metadata, key)
+        end
+      end
+
+      def nested_metadata_value(source, key)
+        key.split(".").reduce(source) do |current, part|
           return nil unless current.is_a?(Hash)
 
-          current.key?(part) ? current[part] : current[part.to_sym]
+          metadata_lookup(current, part)
         end
+      end
+
+      def metadata_lookup(hash, key)
+        hash.key?(key) ? hash[key] : hash[key.to_sym]
       end
     end
   end
