@@ -37,7 +37,7 @@ Gem::Specification.new do |spec| # rubocop:disable Metrics/BlockLength
   spec.add_dependency "expressir", "~> 2.5.0"
   spec.add_dependency "glossarist", "~> 2.8", ">= 2.8.7"
   spec.add_dependency "leptris", "~> 1.10.1"
-  spec.add_dependency "lutaml", "~> 0.12.0"
+  spec.add_dependency "lutaml", "~> 0.12.20"
   spec.add_dependency "metanorma", "~> 3.5.54"
   spec.add_dependency "metanorma-plugin-lutaml", ">= 0.7.109"
   spec.add_dependency "moxml", "~> 0.6.55"
