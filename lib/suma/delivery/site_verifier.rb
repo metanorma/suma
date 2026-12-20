@@ -19,6 +19,7 @@ module Suma
       # without making it clearer.
       # rubocop:disable Metrics/MethodLength, Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
       SCHEME_RE = %r{\A(?:https?:|mailto:|javascript:|data:)}
+      EMPTY_ANCHORS = {}.freeze
 
       # Metanorma's unresolved-citation rendering prefix; a page carrying
       # it cites an express reference the corpus never resolved.
@@ -82,7 +83,7 @@ module Suma
             report["missing_express_pages"] << rel_path
           end
           doc = Leptris::XML.parse_html(content)
-          verify_intra_fragments(doc, rel_path, html_file, report)
+          verify_intra_fragments(doc, rel_path, anchor_index, report)
           verify_links(doc, rel_path, html_file, anchor_index, report)
           check_hotspots(doc, rel_path, html_file, anchor_index, report)
           check_keyed_remarks(doc, rel_path, report)
@@ -284,13 +285,14 @@ module Suma
       end
 
       def html_files
-        Dir.glob("#{@site_dir}/**/*.html")
+        @html_files ||= Dir.glob("#{@site_dir}/**/*.html")
           .reject { |f| f.end_with?(".err.html") }
           .sort.map { |f| Pathname.new(f) }
       end
 
       def anchors_of(path)
         Leptris::XML.parse_html(path.read).css("[id]").map { |n| n["id"] }.uniq
+          .to_h { |id| [id, true] }
       end
 
       def build_anchor_index
@@ -300,8 +302,8 @@ module Suma
         end
       end
 
-      def verify_intra_fragments(doc, rel_path, html_file, report)
-        own_anchors = anchors_of(html_file)
+      def verify_intra_fragments(doc, rel_path, anchor_index, report)
+        own_anchors = anchor_index.fetch(rel_path, EMPTY_ANCHORS)
         doc.css("a[href]").each do |a|
           href = a["href"].to_s.strip
           next unless href.start_with?("#") && href.length > 1
@@ -326,7 +328,7 @@ module Suma
       # verify_links for page-relative hrefs; fragments must hit the
       # page's own anchors.
       def check_hotspots(doc, rel_path, html_file, anchor_index, report)
-        own_anchors = anchors_of(html_file)
+        own_anchors = anchor_index.fetch(rel_path, EMPTY_ANCHORS)
         doc.xpath("//*[local-name() = 'svg']" \
                   "//*[local-name() = 'a'][@href]").each do |a|
           href = a["href"].to_s.strip
@@ -350,8 +352,9 @@ module Suma
         target = html_file.parent / file_part.delete_prefix("./")
         return true unless target.exist?
 
-        return true if fragment && !anchor_index[target
-          .relative_path_from(@site_dir).to_s].to_a.include?(fragment)
+        return true if fragment && !anchor_index.fetch(
+          target.relative_path_from(@site_dir).to_s, EMPTY_ANCHORS
+        ).include?(fragment)
 
         false
       end
@@ -399,7 +402,7 @@ module Suma
 
         report["total_fragments"] += 1
         target_rel = target.relative_path_from(@site_dir).to_s
-        if anchor_index.fetch(target_rel, Set.new).include?(fragment)
+        if anchor_index.fetch(target_rel, EMPTY_ANCHORS).include?(fragment)
           report["resolved_fragments"] += 1
         else
           report["broken_fragments"] << {

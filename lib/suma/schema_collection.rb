@@ -109,15 +109,19 @@ module Suma
     end
 
     def schemas_for(targets)
-      wanted = targets.map(&:downcase)
-      schemas.values.select { |schema| wanted.include?(schema.id.downcase) }
+      wanted = target_set(targets)
+      schemas.values.select { |schema| wanted.key?(schema.id.downcase) }
     end
 
     def docs_for(targets)
       return docs unless targets
 
-      wanted = targets.map(&:downcase)
-      docs.select { |id, _compiler| wanted.include?(id.downcase) }
+      wanted = target_set(targets)
+      docs.select { |id, _compiler| wanted.key?(id.downcase) }
+    end
+
+    def target_set(targets)
+      targets.to_h { |id| [id.downcase, true] }
     end
 
     def process_schemas(schemas, template_class)

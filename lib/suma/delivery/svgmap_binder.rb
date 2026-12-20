@@ -71,7 +71,7 @@ module Suma
       end
 
       def doc_pages
-        Pathname.glob(@docs_dir.join("*/doc_*.html"))
+        @doc_pages ||= Pathname.glob(@docs_dir.join("*/doc_*.html"))
           .reject { |f| f.to_s.end_with?(".err.html") }.sort
       end
 
@@ -87,7 +87,7 @@ module Suma
         doc_pages.to_h do |html|
           ids = Leptris::XML.parse_html(html.read).css("[id]")
             .map { |el| el["id"] }.uniq
-          [rel_path(html), ids]
+          [rel_path(html), ids.to_h { |id| [id, true] }]
         end
       end
 

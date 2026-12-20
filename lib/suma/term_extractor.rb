@@ -548,8 +548,14 @@ module Suma
     # in the same file), and the rendered anchors carry the canonical
     # id only (iso-10303#848). nil when no manifest id matches.
     def canonical_schema_id(id)
-      lowered = id.downcase
-      schema_manifest_paths.keys.find { |known| known.downcase == lowered }
+      schema_ids_by_lowercase[id.downcase]
+    end
+
+    def schema_ids_by_lowercase
+      @schema_ids_by_lowercase ||=
+        schema_manifest_paths.keys.each_with_object({}) do |known, map|
+          map[known.downcase] ||= known
+        end
     end
 
     # The imported declaration's name as written in the USE FROM list:

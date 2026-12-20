@@ -41,7 +41,8 @@ module Suma
       emitted = Array(read_state&.fetch("emitted_files", nil))
       return source_files if emitted.empty?
 
-      source_files.reject { |file| emitted.include?(relative(file)) }
+      emitted_set = emitted.to_h { |path| [path, true] }
+      source_files.reject { |file| emitted_set.key?(relative(file)) }
     end
 
     # @return [String] digest of every source file and the render toolchain
