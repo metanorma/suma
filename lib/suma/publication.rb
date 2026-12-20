@@ -66,15 +66,20 @@ module Suma
     # @return [Array<String>] lead first, then closure order
     def closure_ids(lead, entries)
       order = []
-      queue = [lead]
+      seen = {}
+      expand_closure([lead], seen, order, entries)
+      order
+    end
+
+    def expand_closure(queue, seen, order, entries)
       until queue.empty?
         id = queue.shift
-        next if order.include?(id)
+        next if seen.key?(id)
 
+        seen[id] = true
         order << id
         queue.concat(interface_ids(id, entries))
       end
-      order
     end
 
     # Interface (USE FROM / REFERENCE) schema ids declared by one schema.

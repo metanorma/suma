@@ -73,6 +73,7 @@ module Suma
       @graphs = {}
       @schemas = load_schemas
       @elements = index_elements
+      @element_schema_by_name = index_element_schema_by_name
     end
 
     # @return [Urn]
@@ -172,6 +173,13 @@ module Suma
 
           map[[schema_key, normalize(element.id)]] = element
         end
+      end
+    end
+
+    def index_element_schema_by_name
+      @elements.each_key.with_object({}) do |(schema_key, name), map|
+        existing = map[name]
+        map[name] = schema_key if existing.nil? || schema_key < existing
       end
     end
 
@@ -441,11 +449,9 @@ module Suma
       local = @elements[[schema_key, normalize(name)]]
       return element_iri(schema_key, local.id) if local
 
-      found = @elements.keys
-        .select { |(_, element_id)| element_id == normalize(name) }
-        .min
+      found = @element_schema_by_name[normalize(name)]
       if found
-        element_iri(found.first, @elements[found].id)
+        element_iri(found, @elements[[found, normalize(name)]].id)
       else
         @urn.for_entity(name)
       end

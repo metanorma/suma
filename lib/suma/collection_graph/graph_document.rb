@@ -807,17 +807,21 @@ module Suma
 
       def structural_adjacency
         adjacency = Hash.new { |hash, key| hash[key] = [] }
+        visited = {}
         nodes.each { |node| adjacency[node.id.to_s] }
-        relations.each { |relation| add_structural_edges(adjacency, relation) }
+        relations.each do |relation|
+          add_structural_edges(adjacency, visited, relation)
+        end
         adjacency
       end
 
-      def add_structural_edges(adjacency, relation)
+      def add_structural_edges(adjacency, visited, relation)
         return unless relation.structural?
 
         edge = structural_edge(relation)
-        return if edge.nil? || adjacency[edge.first].include?(edge.last)
+        return if edge.nil? || visited.key?(edge)
 
+        visited[edge] = true
         adjacency[edge.first] << edge.last
       end
 

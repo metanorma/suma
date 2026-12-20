@@ -41,6 +41,7 @@ module Suma
     }.freeze
 
     EMPTY_VISIBLE = {}.freeze
+    EMPTY_TARGETS = [].freeze
 
     attr_reader :schema_ids
 
@@ -51,6 +52,8 @@ module Suma
       end
       @schema_ids = @schemas.keys
       @visibility = build_visibility
+      @interface_targets = build_interface_targets
+      @reverse_interfaces = build_reverse_interfaces
       freeze
     end
 
@@ -101,7 +104,7 @@ module Suma
     # @param schema_id [String]
     # @return [Array<String>] normalized ids of interface targets
     def interface_targets(schema_id)
-      interface_edges(schema_id).map(&:target)
+      @interface_targets.fetch(normalize(schema_id), EMPTY_TARGETS)
     end
 
     # Interface edges of +schema_id+ in declaration order.
@@ -161,15 +164,38 @@ module Suma
     # @return [Array<String>] normalized ids, sorted
     def dependents_of(schema_id)
       target = normalize(schema_id)
-      @schemas.keys
-        .reject { |candidate| candidate == target }
-        .select do |candidate|
-          dependency_closure(candidate).include?(target)
-        end
-        .sort
+      seen = {}
+      queue = [target]
+      until queue.empty?
+        visit_reverse_dependents(queue.shift, target, seen, queue)
+      end
+      seen.keys.sort
+    end
+
+    def visit_reverse_dependents(id, target, seen, queue)
+      @reverse_interfaces[id].each do |dependent|
+        next if dependent == target || seen.key?(dependent)
+
+        seen[dependent] = true
+        queue << dependent
+      end
     end
 
     private
+
+    def build_interface_targets
+      @interfaces.transform_values do |edges|
+        edges.map(&:target).freeze
+      end.freeze
+    end
+
+    def build_reverse_interfaces
+      reverse = Hash.new { |hash, key| hash[key] = [] }
+      @interfaces.each do |key, edges|
+        edges.each { |edge| reverse[edge.target] << key }
+      end
+      reverse
+    end
 
     def add_schema(schema)
       key = normalize(schema.id)
@@ -248,47 +274,89 @@ module Suma
     def build_visibility
       visible = {}
       @schemas.each_key { |key| visible[key] = (@elements[key] || {}).dup }
-
-      changed = true
-      while changed
-        changed = false
-        @schemas.each_key do |key|
-          changed ||= apply_visibility_pass(key, visible)
-        end
-      end
+      seed_static_visibility(visible)
+      propagate_bare_use_visibility(visible)
       visible
     end
 
-    def apply_visibility_pass(key, visible)
+    def seed_static_visibility(visible)
+      @schemas.each_key do |key|
+        (@interfaces[key] || []).each do |edge|
+          next unless @schemas.key?(edge.target)
+
+          names = static_imported_names(edge)
+          merge_visible(visible[key], names) if names
+        end
+      end
+    end
+
+    def static_imported_names(edge)
+      if edge.items.any?
+        edge.items.to_h { |name| [normalize(name), true] }
+      elsif edge.kind == "USE"
+        nil
+      else
+        @elements[edge.target] || EMPTY_VISIBLE
+      end
+    end
+
+    def propagate_bare_use_visibility(visible)
+      dependents = bare_use_dependents
+      queue = @schemas.keys.dup
+      queued = queue.to_h { |key| [key, true] }
+      until queue.empty?
+        key = queue.shift
+        queued.delete(key)
+        enqueue_bare_use_dependents(key, dependents, queue, queued) if
+          merge_bare_use_targets(key, visible)
+      end
+    end
+
+    def enqueue_bare_use_dependents(key, dependents, queue, queued)
+      dependents[key].each do |dependent|
+        next if queued.key?(dependent)
+
+        queued[dependent] = true
+        queue << dependent
+      end
+    end
+
+    def merge_bare_use_targets(key, visible)
       names = visible[key]
       changed = false
       (@interfaces[key] || []).each do |edge|
-        next unless @schemas.key?(edge.target)
+        next unless bare_use_edge?(edge) && @schemas.key?(edge.target)
 
-        changed ||= import_edge_names(names, edge, visible)
+        changed = merge_visible(names, visible[edge.target]) || changed
       end
       changed
     end
 
-    def import_edge_names(names, edge, visible)
+    def bare_use_edge?(edge)
+      edge.kind == "USE" && edge.items.empty?
+    end
+
+    def bare_use_dependents
+      dependents = Hash.new { |hash, key| hash[key] = [] }
+      @schemas.each_key do |key|
+        (@interfaces[key] || []).each do |edge|
+          next unless bare_use_edge?(edge) && @schemas.key?(edge.target)
+
+          dependents[edge.target] << key
+        end
+      end
+      dependents
+    end
+
+    def merge_visible(names, imported)
       changed = false
-      imported_names(edge, visible).each_key do |name|
+      imported.each_key do |name|
         next if names.key?(name)
 
         names[name] = true
         changed = true
       end
       changed
-    end
-
-    def imported_names(edge, visible)
-      if edge.items.any?
-        edge.items.to_h { |name| [normalize(name), true] }
-      elsif edge.kind == "USE"
-        visible[edge.target] || EMPTY_VISIBLE
-      else
-        @elements[edge.target] || EMPTY_VISIBLE
-      end
     end
 
     def normalize(id)

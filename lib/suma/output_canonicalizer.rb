@@ -109,7 +109,7 @@ module Suma
     def preserved
       @preserved ||= yaml_sources.flat_map do |file|
         File.binread(file).scan(UUID_PATTERN)
-      end.uniq
+      end.uniq.to_h { |uuid| [uuid, true] }
     end
 
     def yaml_sources

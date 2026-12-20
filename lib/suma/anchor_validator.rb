@@ -46,7 +46,11 @@ module Suma
       ids = doc.xpath("//*[@id]").map { |node| node["id"] }.uniq
       fragments = doc.xpath("//a[starts-with(@href, '#')]")
         .map { |node| node["href"].delete_prefix("#") }.uniq
-      [ids, fragments]
+      [member_set(ids), member_set(fragments)]
+    end
+
+    def member_set(values)
+      values.to_h { |value| [value, true] }
     end
 
     def xref_violations(adoc, content, ids, fragments)
@@ -61,7 +65,7 @@ module Suma
     end
 
     def fragment_violations(html, ids, fragments)
-      fragments.filter_map do |frag|
+      fragments.each_key.filter_map do |frag|
         next if ids.include?(frag)
 
         LinkValidationResult.new(
