@@ -80,4 +80,12 @@ RSpec.describe Suma::CollectionGraph::Derivation do
     expect(plain.node_by_id("alpha_schema.widget::concept")
       .identity.canonical).to eq("alpha_schema.widget#concept")
   end
+
+  it "skips the concept layer when concepts is false" do
+    graph = described_class.new(document, urn: urn_base, concepts: false)
+      .to_graph
+
+    expect(graph.nodes_of_kind("concept")).to be_empty
+    expect(graph.nodes_of_kind("schema-doc").size).to eq(2)
+  end
 end

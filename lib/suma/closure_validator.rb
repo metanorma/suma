@@ -218,51 +218,49 @@ module Suma
     end
 
     def expression_references(node, kind, locals = [])
-      scoped = locals + query_variables(node) +
-        attribute_access_identifiers(node)
-      refs = []
+      scoped = locals.to_h { |name| [name, true] }
+      candidates = []
       walk(node) do |child|
-        next unless simple_reference?(child)
-        next if child.id == "?"
-        next if scoped.include?(child.id.to_s.downcase)
-
-        refs << [kind, child.id]
+        collect_expression_scope(child, scoped)
+        candidates << child.id if simple_reference?(child) && child.id != "?"
       end
-      refs
+      filter_scoped_references(candidates, kind, scoped)
     end
 
-    # QUERY expressions bind their variable inside the query; collect every
-    # bound variable name in the tree so the walk can skip them.
-    def query_variables(node)
-      found = []
-      walk(node) do |child|
-        if child.is_a?(Expressir::Model::Expressions::QueryExpression) &&
-            child.id
-          found << child.id.to_s.downcase
-        end
+    def filter_scoped_references(candidates, kind, scoped)
+      candidates.filter_map do |identifier|
+        [kind, identifier] unless scoped.key?(identifier.to_s.downcase)
       end
-      found
     end
 
-    # Attribute accesses (var.attr, SELF\entity.attr) resolve against the
-    # base value's type, not the schema — neither the accessed attribute
-    # nor the base identifier is a schema-level reference.
-    def attribute_access_identifiers(node)
-      found = []
-      walk(node) do |child|
-        next unless child.is_a?(Expressir::Model::References::AttributeReference)
-
-        collect_access_identifier(found, child.ref)
-        collect_access_identifier(found, child.attribute)
+    # QUERY expressions bind their variable inside the query, and
+    # attribute accesses (var.attr, SELF\entity.attr) resolve against
+    # the base value's type — neither is a schema-level reference.
+    # One walk collects both scoped names and the reference candidates.
+    def collect_expression_scope(child, scoped)
+      if query_expression?(child)
+        scoped[child.id.to_s.downcase] = true
       end
-      found
+      return unless attribute_reference?(child)
+
+      add_access_identifier(scoped, child.ref)
+      add_access_identifier(scoped, child.attribute)
     end
 
-    def collect_access_identifier(found, part)
+    def query_expression?(child)
+      child.is_a?(Expressir::Model::Expressions::QueryExpression) &&
+        !child.id.nil?
+    end
+
+    def attribute_reference?(child)
+      child.is_a?(Expressir::Model::References::AttributeReference)
+    end
+
+    def add_access_identifier(scoped, part)
       return unless part.is_a?(Expressir::Model::References::SimpleReference)
       return unless part.id
 
-      found << part.id.to_s.downcase
+      scoped[part.id.to_s.downcase] = true
     end
 
     # Bare identifiers in an entity's expressions resolve against the

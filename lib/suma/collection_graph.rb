@@ -57,12 +57,14 @@ module Suma
     # @param manifest [Suma::CollectionManifest]
     # @param schema_graph [Suma::CorpusGraph, GraphDocument]
     # @param urn [String, nil] corpus URN base
+    # @param concepts [Boolean] also derive concept nodes (default true);
+    #   false derives the schema-doc layer only, saving a node per entity
     # @return [GraphDocument]
-    def build_collection(manifest, schema_graph, urn: nil)
+    def build_collection(manifest, schema_graph, urn: nil, concepts: true)
       document = LegacyManifestAdapter.new(manifest).to_graph
       linked = Linker.new(document,
                           corpus_document(schema_graph, urn: urn)).to_graph
-      Derivation.new(linked, urn: urn).to_graph
+      Derivation.new(linked, urn: urn, concepts: concepts).to_graph
     end
 
     # Derive the schema-doc and concept layers over an existing graph
@@ -70,9 +72,10 @@ module Suma
     #
     # @param document [GraphDocument]
     # @param urn [String, nil] corpus URN base
+    # @param concepts [Boolean] also derive concept nodes (default true)
     # @return [GraphDocument]
-    def derive(document, urn: nil)
-      Derivation.new(document, urn: urn).to_graph
+    def derive(document, urn: nil, concepts: true)
+      Derivation.new(document, urn: urn, concepts: concepts).to_graph
     end
 
     def corpus_document(schema_graph, urn: nil)
