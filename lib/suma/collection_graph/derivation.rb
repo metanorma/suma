@@ -15,17 +15,18 @@ module Suma
 
       attr_reader :document, :urn, :metadata
 
-      def initialize(document, urn: nil, metadata: nil)
+      def initialize(document, urn: nil, metadata: nil, concepts: true)
         @document = document
         @urn = urn && Suma::Urn.new(urn)
         @metadata = metadata || {}
+        @concepts = concepts
       end
 
       # Derive the schema-doc and concept nodes onto the document and
-      # return it.
+      # return it. +concepts: false+ derives the schema-doc layer only.
       def to_graph
         derive_schema_docs
-        derive_concepts
+        derive_concepts if @concepts
         document
       end
 
