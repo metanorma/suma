@@ -15,12 +15,16 @@ module Suma
   class SchemaCategory
     attr_reader :id, :label, :prefix, :types, :directory
 
+    # Every attribute is a frozen literal or a frozen array, so the value
+    # object freezes itself: the category tables are global read-only
+    # content read by every Ractor.
     def initialize(id:, label:, prefix:, types:, directory:)
       @id = id
       @label = label
       @prefix = prefix
       @types = types
       @directory = directory
+      freeze
     end
 
     def member?(type)

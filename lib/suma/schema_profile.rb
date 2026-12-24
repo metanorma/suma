@@ -43,14 +43,18 @@ module Suma
                 :acronym_patterns, :category_ids
 
     # (a data-declaring initializer; six keywords by design)
+    #
+    # Every collection is frozen element-wise so the frozen profile is
+    # shareable: the profile tables are global read-only content read by
+    # every Ractor.
     def initialize(id:, rules: [], suffix_labels: {}, acronyms: [], # rubocop:disable Metrics/ParameterLists
                    acronym_patterns: [], category_ids: %w[other])
       @id = id
-      @rules = rules.freeze
-      @suffix_labels = suffix_labels.freeze
-      @acronyms = acronyms.freeze
-      @acronym_patterns = acronym_patterns.freeze
-      @category_ids = category_ids.freeze
+      @rules = rules.each(&:freeze).freeze
+      @suffix_labels = suffix_labels.each_value(&:freeze).freeze
+      @acronyms = acronyms.each(&:freeze).freeze
+      @acronym_patterns = acronym_patterns.each(&:freeze).freeze
+      @category_ids = category_ids.each(&:freeze).freeze
       freeze
     end
 

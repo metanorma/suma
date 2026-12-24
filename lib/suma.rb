@@ -9,11 +9,13 @@ module Suma
 
   autoload :AnchorValidator,        "suma/anchor_validator"
   autoload :ArtifactServer,         "suma/artifact_server"
+  autoload :Context,                "suma/context"
   autoload :SchemaProfile,          "suma/schema_profile"
   autoload :BuildPlan,              "suma/build_plan"
   autoload :Processor,              "suma/processor"
   autoload :Provenance,             "suma/provenance"
   autoload :Publication,            "suma/publication"
+  autoload :RactorSupport,          "suma/ractor_support"
   autoload :ChangeClassification,   "suma/change_classification"
   autoload :ChangeImpact,           "suma/change_impact"
   autoload :ChangeManifest,         "suma/change_manifest"

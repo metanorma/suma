@@ -55,7 +55,7 @@ module Suma
         private
 
         def eengine_path
-          @eengine_path ||= find_eengine_binary
+          Context.current.fetch(:eengine_path) { find_eengine_binary }
         end
 
         def find_eengine_binary
