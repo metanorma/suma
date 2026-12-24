@@ -104,8 +104,17 @@ module Suma
     # Toolchain identity for cached rendered documents: the provenance
     # toolchain plus every installed Metanorma/Isodoc gem, so a renderer or
     # flavor update invalidates cached renders even when source is unchanged.
+    #
+    # Computed in the main Ractor and published shareable: +Gem::Specification+
+    # is unreadable in a worker Ractor, so a worker only reads what the main
+    # Ractor sealed ({seal!}); an unsealed worker gets a contract error, not
+    # an isolation error.
     def self.render_toolchain
-      @render_toolchain ||= toolchain.merge("render" => render_gems)
+      published = @render_toolchain
+      return published if published
+
+      seal!
+      @render_toolchain
     end
 
     # The toolchain identity in the form cached artifacts record and
@@ -113,8 +122,29 @@ module Suma
     # key). A digest identifies the toolchain that produced a stored
     # artifact without restating every gem version beside it.
     def self.render_toolchain_digest
-      @render_toolchain_digest ||=
-        Digest::SHA256.hexdigest(JSON.generate(render_toolchain))
+      published = @render_toolchain_digest
+      return published if published
+
+      seal!
+      @render_toolchain_digest
+    end
+
+    # Compute the render toolchain and publish it as shareable values. Runs
+    # in the main Ractor (a worker cannot read +Gem::Specification+);
+    # +Suma::RactorSupport.seal!+ calls this before workers are spawned.
+    def self.seal!
+      unless RactorSupport.main_ractor?
+        raise Error, "[suma] Provenance.seal! must run in the main Ractor: " \
+                     "call Suma::RactorSupport.seal! before spawning workers"
+      end
+
+      @render_toolchain = RactorSupport.shareable(
+        toolchain.merge("render" => render_gems),
+      )
+      @render_toolchain_digest = RactorSupport.shareable(
+        Digest::SHA256.hexdigest(JSON.generate(@render_toolchain)),
+      )
+      self
     end
 
     def self.render_gems

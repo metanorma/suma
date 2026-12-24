@@ -68,6 +68,7 @@ module Suma
     #   +:tech+ is accepted and normalised, so IRIs never double the
     #   component.
     def initialize(manifest_file, urn:)
+      ensure_main_ractor!
       @manifest_file = File.expand_path(manifest_file)
       @urn = Urn.new(strip_tech(urn))
       @graphs = {}
@@ -144,6 +145,17 @@ module Suma
     end
 
     private
+
+    # The rdf gem keeps state a worker Ractor cannot read or build (its
+    # vocabulary modules, the URI cache, delegators defined with unshareable
+    # Procs), so the projection is a main-Ractor operation and a worker gets
+    # the contract, not an isolation error.
+    def ensure_main_ractor!
+      return if RactorSupport.main_ractor?
+
+      raise Error, "[suma] OWL projection runs in the main Ractor: the rdf " \
+                   "gem keeps unshareable global state"
+    end
 
     def strip_tech(urn)
       urn.to_s

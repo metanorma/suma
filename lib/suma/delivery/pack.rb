@@ -53,7 +53,7 @@ module Suma
         [%r{href="schema_docs/([^/]+)/([^"]+)"}, 'href="../schema_docs/\1/\2"'],
         [%r{href="plain_schemas/(resources|modules)/([^/]+)/([^"]+)"},
          'href="../plain_schemas/\1/\2/\3"'],
-      ].freeze
+      ].map(&:freeze).freeze
 
       Result = Struct.new(:bundle_dir, :iso_name, keyword_init: true)
 

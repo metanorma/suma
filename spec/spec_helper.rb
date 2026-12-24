@@ -2,6 +2,23 @@
 
 require_relative "../lib/suma"
 require_relative "../lib/suma/jsdai"
+require "tempfile"
+require "tmpdir"
+require "stringio"
+
+# Worker Ractors run on MRI everywhere except Windows (scheduler limits).
+RACTOR_WORKERS = RUBY_ENGINE == "ruby" && defined?(Ractor) &&
+  !Gem::Platform.local.os.match?(/mingw|mswin|windows/)
+
+# Ruby 3.x exposes Ractor#take; Ruby 4 replaced it with Ractor#value.
+def ractor_value(ractor)
+  ractor.respond_to?(:value) ? ractor.value : ractor.take
+end
+
+# Run +block+ in a fresh worker Ractor and return its result.
+def in_ractor(*, &)
+  ractor_value(Ractor.new(*, &))
+end
 
 RSpec.configure do |config|
   # Enable flags like --only-failures and --next-failure

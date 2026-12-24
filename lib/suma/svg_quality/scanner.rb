@@ -20,11 +20,16 @@ module Suma
       STANDOC_PROFILE_PATH =
         "lib/metanorma/standoc/svg_conform_profile/metanorma.yml"
 
+      # Resolved once at load (the gem dir is fixed for the process) and
+      # frozen: +Gem::Specification+ is unreadable outside the main Ractor,
+      # so a worker reads this shareable path instead of resolving it.
+      DEFAULT_PROFILE = File.join(
+        Gem::Specification.find_by_name("metanorma").gem_dir,
+        STANDOC_PROFILE_PATH,
+      ).freeze
+
       def self.default_profile
-        File.join(
-          Gem::Specification.find_by_name("metanorma").gem_dir,
-          STANDOC_PROFILE_PATH,
-        )
+        DEFAULT_PROFILE
       end
 
       attr_reader :profile, :progress
