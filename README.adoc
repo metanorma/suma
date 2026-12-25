@@ -1467,6 +1467,20 @@ Third-party state the API touches is sealed by `Suma::RactorSupport.seal!`:
   the decompressor registry as shareable read-only content. GCR packaging
   and ZIP export therefore run in a worker.
 
+* *Pathname* (Ruby 3.3–3.4, `Suma::PathnameSeal`): `Pathname#relative_path_from`
+  compares through the constant `Pathname::SAME_PATHS`, a Proc defined at
+  the top level of `pathname.rb` (its self is the main object, so no worker
+  may read it). The seal swaps it for a shareable Proc with the same body;
+  Ruby 4.0 has no such constant and the seal is a no-op there.
+
+* *require* (Ruby 3.3–3.4 under Bundler, `Suma::RequireSeal`): RubyGems'
+  bundled-gems wrapper defines `Kernel#require` from a Proc that captures
+  the spec list, so every lazy `require` on a worker path raised. The
+  seal keeps the wrapper in the main Ractor and routes a worker's
+  `require` to the require it wrapped, and loads the features the suma
+  worker paths reach lazily (lutaml's YAML engine, glossarist's export
+  transforms) in the main Ractor first. Ruby 4.0's `require` is built in.
+
 The Metanorma compile path (`SchemaCompiler`) stays main-Ractor-only until
 metanorma/metanorma#1988 lands.
 
