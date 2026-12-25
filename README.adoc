@@ -1410,7 +1410,7 @@ worker, for example) under the fleet's two-tier contract:
   `SchemaProfile`, the classification/naming/change tables, the UUID
   namespace) is deep-frozen where it is defined, so every Ractor reads the
   same objects. `spec/suma/ractor_constants_spec.rb` fails on a new
-  unshareable `Suma` constant.
+  unshareable `Suma` constant after `seal!`.
 * *Context*: everything mutable or with identity lives in a per-Ractor
   `Suma::Context` (`Suma::Context.current.fetch(:slot) { build }`, `set`,
   `reset`; the `Utils.log` sink is `Context.current.output`). A worker never
@@ -1436,19 +1436,43 @@ An unsealed worker that needs the toolchain gets a `Suma::Error` naming
 `Suma::RactorSupport.seal!`, not an isolation error. On Ruby 3.4+ the
 preload is redundant but harmless.
 
-Boundaries owned elsewhere:
+Third-party state the API touches is sealed by `Suma::RactorSupport.seal!`:
 
-* Parsing EXPRESS inside a worker waits for expressir (its `Config` memo
-  and native parser are not Ractor-safe yet); every parse-dependent API is
-  gated on that release.
-* `Suma::OwlProjection` is a main-Ractor operation: the `rdf` gem keeps
-  unshareable state (vocabulary modules, the URI cache, delegators defined
-  with unshareable Procs). A worker gets a `Suma::Error` saying so.
-* The Metanorma compile path (`SchemaCompiler`) follows
-  metanorma/metanorma#1988.
+* *rdf* (`Suma::RdfSeal`): the gem keeps its state in module/class
+  variables and per-object Mutexes, so a worker can read none of it as
+  shipped. The seal makes `RDF::URI` objects shareable (a frozen null
+  mutex replaces the per-URI Mutex), publishes `RDF.config`, the literal
+  datatype map, the URI constants and the format registry as shareable
+  tables, moves the URI intern cache and the N-Triples serializer to
+  per-Ractor Context slots, and redefines every load-time Proc-defined
+  method (late-bound aliases, vocabulary term accessors) through a
+  shareable Proc; the main Ractor keeps the gem's original behaviour. The
+  OWL projection therefore runs in a worker identically to the main Ractor.
+* *expressir*: `seal!` calls `Expressir.warm_for_ractors!` when the
+  installed expressir provides it (the Ractor-safe line,
+  lutaml/expressir#924). Until that release ships the development bundle
+  pins expressir to its `main`; with an older release every
+  parse-dependent API in a worker raises expressir's own contract error.
+* *openssl* (`Suma::OpenSslSeal`): the digest classes
+  (`OpenSSL::Digest::SHA256`, ...) are defined from load-time Procs, which
+  a worker cannot call. The seal redefines their constructors and the
+  singleton `digest`/`hexdigest` through shareable Procs (glossarist's
+  UUIDv5 is the first caller in a worker).
+* *rubyzip* (`Suma::ZipSeal`): the gem defines its Dirtyable wrappers,
+  `Zip::Entry` predicates and filesystem adapters from load-time Procs.
+  `ZipSeal.install!` prepends a `Module#define_method` that makes each
+  such body shareable as the gem loads — it must therefore run before
+  rubyzip is loaded, which `seal!` ensures for suma's own requires — and
+  the seal publishes the Singleton instances, the extra-field tables and
+  the decompressor registry as shareable read-only content. GCR packaging
+  and ZIP export therefore run in a worker.
 
-`spec/suma/ractor_conformance_spec.rb` is the executable record: every
-non-parsing API runs in a worker identically to the main Ractor.
+The Metanorma compile path (`SchemaCompiler`) stays main-Ractor-only until
+metanorma/metanorma#1988 lands.
+
+`spec/suma/ractor_conformance_spec.rb` is the executable record: every API
+runs in a worker identically to the main Ractor; the parse-dependent
+examples run when the Ractor-safe expressir line is installed.
 
 
 == Copyright and license

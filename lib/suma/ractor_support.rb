@@ -12,6 +12,11 @@ module Suma
   # Ractor is not supported`), and suma's namespace is autoload-only. A
   # spawner on those Rubies calls {seal!} once in the main Ractor before
   # creating worker Ractors; on 3.4+ the preload is redundant but harmless.
+  # {seal!} also seals the third-party state the suma API touches
+  # ({RdfSeal} for the rdf gem, {OpenSslSeal} for the openssl digests,
+  # {ZipSeal} for rubyzip) and runs +Expressir.warm_for_ractors!+ when the
+  # installed expressir provides it. Call it before the stack loads
+  # rubyzip: {ZipSeal.install!} must precede that load.
   module RactorSupport
     class << self
       # True in the main Ractor, and on engines without Ractor.
@@ -29,11 +34,25 @@ module Suma
         ::Ractor.make_shareable(value)
       end
 
+      # True when +value+ is already readable by every Ractor.
+      def shareable?(value)
+        return value.frozen? unless defined?(::Ractor)
+
+        ::Ractor.shareable?(value)
+      end
+
       # Prepare worker Ractors: load every suma namespace in this (main)
-      # Ractor and publish the facts a worker cannot recompute. Idempotent.
+      # Ractor, publish the facts a worker cannot recompute, and seal the
+      # third-party state the API touches (rdf, openssl, rubyzip, and
+      # expressir when its Ractor-safe line is installed). Idempotent.
       def seal!
+        ZipSeal.install!
         preload!
         Provenance.seal!
+        RdfSeal.seal!
+        OpenSslSeal.seal!
+        ZipSeal.seal!
+        ::Expressir.warm_for_ractors! if defined?(::Expressir.warm_for_ractors!)
       end
 
       # Resolve every suma autoload in the calling Ractor.
