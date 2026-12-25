@@ -33,24 +33,28 @@ module Suma
     RDFS = RDF::Vocabulary.new("http://www.w3.org/2000/01/rdf-schema#")
     XSD = RDF::Vocabulary.new("http://www.w3.org/2001/XMLSchema#")
 
+    # The range tables name XSD datatypes (resolved through {#xsd} at
+    # use) rather than holding vocabulary terms: a term is not shareable,
+    # the name table is, so every projection table is global read-only
+    # content read by any Ractor.
     DATA_RANGES = {
-      Expressir::Model::DataTypes::Boolean => XSD.boolean,
-      Expressir::Model::DataTypes::Logical => XSD.boolean,
-      Expressir::Model::DataTypes::Integer => XSD.integer,
-      Expressir::Model::DataTypes::Number => XSD.double,
-      Expressir::Model::DataTypes::Real => XSD.double,
-      Expressir::Model::DataTypes::String => XSD.string,
-      Expressir::Model::DataTypes::Binary => XSD.hexBinary,
+      Expressir::Model::DataTypes::Boolean => :boolean,
+      Expressir::Model::DataTypes::Logical => :boolean,
+      Expressir::Model::DataTypes::Integer => :integer,
+      Expressir::Model::DataTypes::Number => :double,
+      Expressir::Model::DataTypes::Real => :double,
+      Expressir::Model::DataTypes::String => :string,
+      Expressir::Model::DataTypes::Binary => :hexBinary,
     }.freeze
 
     BUILTIN_RANGES = {
-      "BOOLEAN" => XSD.boolean,
-      "LOGICAL" => XSD.boolean,
-      "INTEGER" => XSD.integer,
-      "NUMBER" => XSD.double,
-      "REAL" => XSD.double,
-      "STRING" => XSD.string,
-      "BINARY" => XSD.hexBinary,
+      "BOOLEAN" => :boolean,
+      "LOGICAL" => :boolean,
+      "INTEGER" => :integer,
+      "NUMBER" => :double,
+      "REAL" => :double,
+      "STRING" => :string,
+      "BINARY" => :hexBinary,
     }.freeze
 
     AGGREGATE_CLASSES = [
@@ -68,7 +72,6 @@ module Suma
     #   +:tech+ is accepted and normalised, so IRIs never double the
     #   component.
     def initialize(manifest_file, urn:)
-      ensure_main_ractor!
       @manifest_file = File.expand_path(manifest_file)
       @urn = Urn.new(strip_tech(urn))
       @graphs = {}
@@ -145,17 +148,6 @@ module Suma
     end
 
     private
-
-    # The rdf gem keeps state a worker Ractor cannot read or build (its
-    # vocabulary modules, the URI cache, delegators defined with unshareable
-    # Procs), so the projection is a main-Ractor operation and a worker gets
-    # the contract, not an isolation error.
-    def ensure_main_ractor!
-      return if RactorSupport.main_ractor?
-
-      raise Error, "[suma] OWL projection runs in the main Ractor: the rdf " \
-                   "gem keeps unshareable global state"
-    end
 
     def strip_tech(urn)
       urn.to_s
@@ -302,7 +294,8 @@ module Suma
       graph << [RDF::URI(iri), RDFS.label, type.id.to_s]
       graph << [RDF::URI(iri), RDFS.isDefinedBy,
                 RDF::URI(@urn.for_schema(schema_key))]
-      graph << [RDF::URI(iri), RDFS.subClassOf, DATA_RANGES[underlying.class]]
+      graph << [RDF::URI(iri), RDFS.subClassOf,
+                xsd(DATA_RANGES[underlying.class])]
       add_remarks(graph, iri, type)
       add_where_rules(graph, iri, type)
     end
@@ -398,7 +391,12 @@ module Suma
     end
 
     def count_literal(value)
-      RDF::Literal.new(value, datatype: XSD.nonNegativeInteger)
+      RDF::Literal.new(value, datatype: xsd(:nonNegativeInteger))
+    end
+
+    # The XSD datatype term for +name+, interned in the calling Ractor.
+    def xsd(name)
+      XSD.public_send(name)
     end
 
     # Aggregate bounds are integer literals; the upper bound may also be
@@ -427,7 +425,7 @@ module Suma
       if declaration
         declaration_target(declaration, schema_key)
       elsif (range = BUILTIN_RANGES[name.to_s.upcase])
-        { datatype: true, range: range }
+        { datatype: true, range: xsd(range) }
       else
         { datatype: false, range: RDF::URI(class_ref(name, schema_key)) }
       end
@@ -445,7 +443,7 @@ module Suma
     end
 
     def datatype_range(type)
-      { datatype: true, range: DATA_RANGES.fetch(type.class, XSD.string) }
+      { datatype: true, range: xsd(DATA_RANGES.fetch(type.class, :string)) }
     end
 
     def subtype_targets(entity)

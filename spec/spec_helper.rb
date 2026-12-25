@@ -6,6 +6,11 @@ require "tempfile"
 require "tmpdir"
 require "stringio"
 
+# The spawner-side step the Ractor specs rely on: rubyzip's load-time
+# Proc-defined methods are made shareable as the gem loads, so the seal
+# is installed before any spec file requires it.
+Suma::ZipSeal.install!
+
 # Worker Ractors run on MRI everywhere except Windows (scheduler limits).
 RACTOR_WORKERS = RUBY_ENGINE == "ruby" && defined?(Ractor) &&
   !Gem::Platform.local.os.match?(/mingw|mswin|windows/)

@@ -242,13 +242,14 @@ Metrics/PerceivedComplexity:
     - 'lib/suma/closure_validator.rb'
     - 'lib/suma/owl_projection.rb'
 
-# Offense count: 1
+# Offense count: 2
 # Configuration parameters: Mode, AllowedMethods, AllowedPatterns, AllowBangMethods, WaywardPredicates.
 # AllowedMethods: call
 # WaywardPredicates: infinite?, nonzero?
 Naming/PredicateMethod:
   Exclude:
     - 'lib/suma/eengine/wrapper.rb'
+    - 'lib/suma/rdf_seal.rb'
 
 # Offense count: 2
 # Configuration parameters: EnforcedStyle, CheckMethodNames, CheckSymbols, AllowedIdentifiers, AllowedPatterns.
@@ -267,6 +268,15 @@ Performance/CollectionLiteralInLoop:
     - 'spec/suma/schema_comparer_integration_spec.rb'
     - 'spec/suma/delivery/plan_spec.rb'
 
+# The late-bound alias a worker calls dispatches through __send__ by
+# design: it must resolve its target at call time whatever the
+# target's visibility, exactly as the gem's alias did (public_send
+# broke the writer aliases to non-public targets).
+# Offense count: 1
+Naming/MethodName:
+  Exclude:
+    - 'lib/suma/rdf_seal.rb'
+
 # Offense count: 2
 # Configuration parameters: Prefixes, AllowedPatterns.
 # Prefixes: when, with, without
@@ -279,6 +289,7 @@ RSpec/ContextWording:
 RSpec/ExampleLength:
   Exclude:
     - 'spec/suma/collection_graph/**/*'
+    - 'spec/suma/ractor_conformance_spec.rb'
     - 'spec/suma/svgmap_validator_spec.rb'
     - 'spec/suma/delivery/part_union_spec.rb'
     - 'spec/suma/delivery/expectations_spec.rb'
@@ -484,6 +495,7 @@ RSpec/StubbedMock:
 RSpec/MultipleMemoizedHelpers:
   Exclude:
     - 'spec/suma/collection_graph/**/*'
+    - 'spec/suma/ractor_conformance_spec.rb'
     - 'spec/suma/ifc_profile_pipeline_spec.rb'
     - 'spec/suma/gcr_package_spec.rb'
     - 'spec/suma/provenance_spec.rb'
