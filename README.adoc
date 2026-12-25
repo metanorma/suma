@@ -1450,9 +1450,9 @@ Third-party state the API touches is sealed by `Suma::RactorSupport.seal!`:
   OWL projection therefore runs in a worker identically to the main Ractor.
 * *expressir*: `seal!` calls `Expressir.warm_for_ractors!` when the
   installed expressir provides it (the Ractor-safe line,
-  lutaml/expressir#924). Until that release ships the development bundle
-  pins expressir to its `main`; with an older release every
-  parse-dependent API in a worker raises expressir's own contract error.
+  lutaml/expressir#924, released as expressir 2.5.32). With an older
+  release every parse-dependent API in a worker raises expressir's own
+  contract error.
 * *openssl* (`Suma::OpenSslSeal`): the digest classes
   (`OpenSSL::Digest::SHA256`, ...) are defined from load-time Procs, which
   a worker cannot call. The seal redefines their constructors and the
@@ -1472,7 +1472,7 @@ metanorma/metanorma#1988 lands.
 
 `spec/suma/ractor_conformance_spec.rb` is the executable record: every API
 runs in a worker identically to the main Ractor; the parse-dependent
-examples run when the Ractor-safe expressir line is installed.
+examples need expressir >= 2.5.32 and are skipped on an older release.
 
 
 == Copyright and license
