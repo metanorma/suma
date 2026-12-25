@@ -272,7 +272,8 @@ module Suma
           reinflate_shard: @staged_reinflate_shard,
         ).build
       else
-        Metanorma::Collection.parse(COLLECTION_OUTPUT_PATH)
+        Metanorma::Collection.parse(COLLECTION_OUTPUT_PATH,
+                                    novalid: @no_valid)
           .render(collection_options(collection_config, output_directory))
       end
     end
