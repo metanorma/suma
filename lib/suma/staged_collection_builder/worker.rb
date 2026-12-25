@@ -61,8 +61,11 @@ module Suma
       # returns the Renderer on current metanorma, and the aliasing reads
       # the collection's bibdata keys and manifest identifier_aliases.
       def render_with_options(manifest_path)
-        collection = Metanorma::Collection.parse(manifest_path)
-        collection.render(load_options($stdin.read))
+        opts = load_options($stdin.read)
+        novalid = opts.dig(:compile, :novalid) || opts.dig(:compile, :no_valid)
+        collection = Metanorma::Collection.parse(manifest_path,
+                                                 novalid: novalid)
+        collection.render(opts)
         collection
       end
 
@@ -148,7 +151,9 @@ module Suma
       def render_member(manifest_path, ctx, out)
         compile = { install_fonts: false }
         compile[:novalid] = true if ctx.no_valid == "1"
-        collection = Metanorma::Collection.parse(manifest_path)
+        collection = Metanorma::Collection.parse(
+          manifest_path, novalid: compile[:novalid]
+        )
         collection.render(
           format: [:xml], output_folder: out,
           preserve_unresolved: true, artifact_store_dir: ctx.store_dir,
