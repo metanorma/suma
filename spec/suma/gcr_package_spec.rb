@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "suma"
-require "zip"
+require "omnizip"
 require "tmpdir"
 
 RSpec.describe Suma::GcrPackage do
@@ -42,11 +42,11 @@ RSpec.describe Suma::GcrPackage do
 
   def archive_entries(path)
     entries = {}
-    Zip::File.open(path) do |zip|
+    Omnizip::Zip::File.open(path) do |zip|
       zip.each do |entry|
         next if entry.directory?
 
-        entries[entry.name] = entry.get_input_stream.read
+        entries[entry.name] = zip.get_input_stream(entry, &:read)
       end
     end
     entries

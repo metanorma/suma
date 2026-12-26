@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 require "yaml"
-require "zip"
+require "omnizip"
+require "stringio"
 require "glossarist"
 require "fileutils"
 
@@ -217,16 +218,16 @@ module Suma
       "#{@shortname}.gcr"
     end
 
-    # Entry headers carry the package timestamp: rubyzip defaults them
-    # to DOSTime.now, which made two byte-reproducible packages differ
+    # Entry headers carry the package timestamp: Omnizip defaults them
+    # to Time.now, which made two byte-reproducible packages differ
     # whenever their writes straddled a 2-second DOS-time bucket (the
     # windows CI leg failed exactly there while every other platform
     # passed by luck).
     def write_zip(path, entries)
-      time = Zip::DOSTime.from_time(@created_at)
-      buffer = Zip::OutputStream.write_buffer do |stream|
+      buffer = StringIO.new(String.new(encoding: Encoding::BINARY))
+      Omnizip::Zip::OutputStream.open(buffer) do |stream|
         entries.each do |name, content|
-          stream.put_next_entry(Zip::Entry.new(path, name, time: time))
+          stream.put_next_entry(name, time: @created_at)
           stream.write(content)
         end
       end

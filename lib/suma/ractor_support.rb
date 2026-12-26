@@ -14,11 +14,9 @@ module Suma
   # creating worker Ractors; on 3.4+ the preload is redundant but harmless.
   # {seal!} also seals the third-party state the suma API touches
   # ({RdfSeal} for the rdf gem, {OpenSslSeal} for the openssl digests,
-  # {ZipSeal} for rubyzip, {PathnameSeal} and {RequireSeal} for Ruby
-  # 3.3–3.4's Pathname and Bundler-wrapped require) and runs
-  # +Expressir.warm_for_ractors!+ when the installed expressir provides
-  # it. Call it before the stack loads rubyzip: {ZipSeal.install!} must
-  # precede that load.
+  # {PathnameSeal} and {RequireSeal} for Ruby 3.3–3.4's Pathname and
+  # Bundler-wrapped require), and runs +Omnizip.preload_for_ractor!+ and
+  # +Expressir.warm_for_ractors!+ when the installed gems provide them.
   module RactorSupport
     class << self
       # True in the main Ractor, and on engines without Ractor.
@@ -45,18 +43,17 @@ module Suma
 
       # Prepare worker Ractors: load every suma namespace in this (main)
       # Ractor, publish the facts a worker cannot recompute, and seal the
-      # third-party state the API touches (rdf, openssl, rubyzip, Pathname,
-      # require, and expressir when its Ractor-safe line is installed).
+      # third-party state the API touches (rdf, openssl, Pathname, require,
+      # omnizip and expressir when their Ractor-safe lines are installed).
       # Idempotent.
       def seal!
-        ZipSeal.install!
         preload!
         Provenance.seal!
         RdfSeal.seal!
         OpenSslSeal.seal!
-        ZipSeal.seal!
         PathnameSeal.seal!
         RequireSeal.seal!
+        ::Omnizip.preload_for_ractor! if defined?(::Omnizip.preload_for_ractor!)
         ::Expressir.warm_for_ractors! if defined?(::Expressir.warm_for_ractors!)
       end
 
