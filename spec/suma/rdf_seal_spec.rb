@@ -12,6 +12,9 @@ require "stringio"
 # main Ractor keeps the gem's original behaviour.
 module SumaRdfSealProbes
   TRIPLE = [RDF::URI("http://e/s"), RDF::URI("http://e/p"), RDF::URI("http://e/o")].freeze
+  # Built before the seal: Ruby 4.1 refuses to copy its Mutex into a worker
+  # unless the seal swaps it (can not copy Array object).
+  PRE_SEAL_URI = RDF::URI("http://e/pre")
 
   # A worker probe takes Ractor-shareable arguments only.
   TURTLE = proc do |triple|
@@ -64,6 +67,11 @@ RSpec.describe Suma::RdfSeal do
     it "serializes a graph to Turtle through the sealed format tables" do
       turtle = in_ractor(SumaRdfSealProbes::TRIPLE, &SumaRdfSealProbes::TURTLE)
       expect(turtle).to include("<http://e/s> <http://e/p> <http://e/o> .")
+    end
+
+    it "copies a URI built before the seal into the worker" do
+      expect(in_ractor(SumaRdfSealProbes::PRE_SEAL_URI, &:to_s))
+        .to eq("http://e/pre")
     end
 
     it "serializes a term through the per-Ractor N-Triples writer" do

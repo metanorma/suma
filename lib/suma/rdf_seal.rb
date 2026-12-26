@@ -143,6 +143,7 @@ module Suma
         seal_vocabulary_accessors!
         seal_rdf_namespace!
         seal_formats!
+        seal_live_uri_mutexes!
       end
 
       # Phase two: the dispatch a worker takes instead of the gem's
@@ -158,6 +159,17 @@ module Suma
 
       def seal_uri!
         ::RDF::URI.prepend(UriMethods)
+      end
+
+      # Ruby 4.1 refuses to deep-copy an object holding a Mutex into a
+      # worker (`can not copy Array object`), so a URI built before the
+      # prepend must lose its Mutex like the vocabulary constants do;
+      # every live unfrozen URI takes the shareable null mutex (a frozen
+      # URI was published by the seal and is already copyable).
+      def seal_live_uri_mutexes!
+        ObjectSpace.each_object(::RDF::URI) do |uri|
+          uri.__seal_ractor__ unless uri.frozen?
+        end
       end
 
       def seal_config!
