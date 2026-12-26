@@ -477,6 +477,7 @@ RSpec/DescribeClass:
     - 'spec/suma/ifc_profile_pipeline_spec.rb'
     - 'spec/suma/ractor_constants_spec.rb'
     - 'spec/suma/ractor_conformance_spec.rb'
+    - 'spec/suma/omnizip_ractor_spec.rb'
 
 RSpec/SpecFilePathFormat:
   Exclude:

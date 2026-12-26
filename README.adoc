@@ -1458,14 +1458,14 @@ Third-party state the API touches is sealed by `Suma::RactorSupport.seal!`:
   a worker cannot call. The seal redefines their constructors and the
   singleton `digest`/`hexdigest` through shareable Procs (glossarist's
   UUIDv5 is the first caller in a worker).
-* *rubyzip* (`Suma::ZipSeal`): the gem defines its Dirtyable wrappers,
-  `Zip::Entry` predicates and filesystem adapters from load-time Procs.
-  `ZipSeal.install!` prepends a `Module#define_method` that makes each
-  such body shareable as the gem loads — it must therefore run before
-  rubyzip is loaded, which `seal!` ensures for suma's own requires — and
-  the seal publishes the Singleton instances, the extra-field tables and
-  the decompressor registry as shareable read-only content. GCR packaging
-  and ZIP export therefore run in a worker.
+* *omnizip*: the ZIP library suma writes GCR packages and schema-export
+  ZIPs with is Ractor-safe by design — all mutable state lives in the
+  per-Ractor `Omnizip.context`, and no method is defined from a load-time
+  Proc. `seal!` calls `Omnizip.preload_for_ractor!` in the main Ractor
+  before workers spawn (Ruby 3.3–3.4 cannot autoload in a worker): it
+  snapshots the format plugins, loads the ffi binding and marks the
+  native extensions Ractor-safe. GCR packaging and ZIP export therefore
+  run in a worker.
 
 * *Pathname* (Ruby 3.3–3.4, `Suma::PathnameSeal`): `Pathname#relative_path_from`
   compares through the constant `Pathname::SAME_PATHS`, a Proc defined at

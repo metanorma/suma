@@ -20,7 +20,6 @@ module Suma
   autoload :OpenSslSeal,            "suma/open_ssl_seal"
   autoload :PathnameSeal,           "suma/pathname_seal"
   autoload :RequireSeal,            "suma/require_seal"
-  autoload :ZipSeal,                "suma/zip_seal"
   autoload :ChangeClassification,   "suma/change_classification"
   autoload :ChangeImpact,           "suma/change_impact"
   autoload :ChangeManifest,         "suma/change_manifest"
