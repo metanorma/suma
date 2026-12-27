@@ -23,13 +23,11 @@ module Suma
 
     attr_reader :schema, :id, :output_path, :template
 
-    def initialize(schema:, output_path:, template:, no_valid: false,
-                   extensions: nil)
+    def initialize(schema:, output_path:, template:, extensions: nil)
       @schema = schema
       @id = schema.id
       @output_path = output_path
       @template = template
-      @no_valid = no_valid
       @extensions_override = extensions
     end
 
@@ -54,14 +52,18 @@ module Suma
     end
 
     # Options handed to Metanorma::Compile. Exposed for specs.
+    #
+    # novalid: the schema docs are generated bare pages rendered through
+    # the ISO flavor, not standards: the flavour's document-structure
+    # validation (doctype, foreword, scope, terms) does not apply, and
+    # Metanorma's error-policy build gate fails the compile on those
+    # errors (metanorma/metanorma#1999, #1946).
     def compile_options
-      { agree_to_terms: true, install_fonts: false }.tap do |options|
-        options[:novalid] = true if @no_valid
-        if @extensions_override
-          options[:extension_keys] =
-            @extensions_override.split(",").map { |x| x.strip.to_sym }
-        end
-      end
+      base = { agree_to_terms: true, install_fonts: false, novalid: true }
+      return base unless @extensions_override
+
+      keys = @extensions_override.split(",").map { |x| x.strip.to_sym }
+      base.merge(extension_keys: keys)
     end
 
     private
