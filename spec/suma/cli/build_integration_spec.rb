@@ -63,8 +63,13 @@ RSpec.describe Suma::Cli::Build do
     capture_log do
       Dir.chdir(workdir) do
         # start (not new.invoke): applies declared option defaults,
-        # notably compile: true, exactly as the real CLI dispatch does
-        described_class.start(["build", "metanorma.yml"])
+        # notably compile: true, exactly as the real CLI dispatch does.
+        # --no-valid: Metanorma's error-policy build gate
+        # (metanorma/metanorma#1946) fails a compile on ISO document
+        # validation errors, and the synthetic member document is a
+        # pipeline fixture, not a standard (no foreword/scope/terms);
+        # ISO document validation is metanorma's own test surface.
+        described_class.start(["build", "metanorma.yml", "--no-valid"])
       end
     end
   end

@@ -70,18 +70,12 @@ RSpec.describe Suma::SchemaCompiler do
   end
 
   describe "#compile_options" do
+    # Schema docs are generated bare pages, not standards: the ISO
+    # document-structure validation does not apply and Metanorma's
+    # error-policy build gate would fail the compile on it
+    # (metanorma/metanorma#1999).
     it "declares the options handed to Metanorma::Compile" do
       expect(compiler.compile_options)
-        .to eq(agree_to_terms: true, install_fonts: false)
-    end
-
-    it "skips Metanorma validation under no_valid" do
-      skipping = described_class.new(
-        schema: schema, output_path: tmpdir, template: template,
-        no_valid: true
-      )
-
-      expect(skipping.compile_options)
         .to eq(agree_to_terms: true, install_fonts: false, novalid: true)
     end
 
@@ -92,7 +86,7 @@ RSpec.describe Suma::SchemaCompiler do
       )
 
       expect(overridden.compile_options).to eq(
-        agree_to_terms: true, install_fonts: false,
+        agree_to_terms: true, install_fonts: false, novalid: true,
         extension_keys: %i[html pdf]
       )
     end
