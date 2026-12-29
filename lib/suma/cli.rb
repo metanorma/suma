@@ -15,6 +15,7 @@ module Suma
     autoload :Delivery, "suma/cli/delivery"
     autoload :IngestTranslations, "suma/cli/ingest_translations"
     autoload :PackageGcr,       "suma/cli/package_gcr"
+    autoload :Query,            "suma/cli/query"
     autoload :Reformat,         "suma/cli/reformat"
     autoload :Resolve,          "suma/cli/resolve"
     autoload :Validate,         "suma/cli/validate"

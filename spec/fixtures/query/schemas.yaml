@@ -1,0 +1,6 @@
+---
+schemas:
+  base_schema:
+    path: base_schema.exp
+  consumer_schema:
+    path: consumer_schema.exp
