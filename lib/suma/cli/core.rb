@@ -208,6 +208,19 @@ module Suma
            "Query the schema corpus: entity, usages, schema, path, search"
       subcommand "query", Cli::Query
 
+      desc "mcp", "Serve the schema corpus over MCP (stdio JSON-RPC)"
+      option :manifest, type: :string,
+                        desc: "Schema manifest YAML (required)"
+      option :concepts, type: :string,
+                        desc: "Glossarist concepts directory (resolve_urn)"
+      option :register, type: :string,
+                        desc: "Glossarist register.yaml (dataset URN)"
+      option :urn, type: :string, banner: "URN",
+                   desc: "Corpus URN base for tech URNs"
+      def mcp
+        Cli::Mcp.start
+      end
+
       desc "srl SUBCOMMAND ...ARGS", "SRL delivery: stitch per-part bundles into one site"
       subcommand "delivery", Cli::Delivery
 

@@ -21,6 +21,30 @@ RSpec.describe Suma::Query do
     File.expand_path("../fixtures/query/schemas.yaml", __dir__)
   end
 
+  describe "#schema_ids and #elements" do
+    it "lists schema ids and filtered elements deterministically" do
+      expect(query.schema_ids).to eq(
+        %w[ap_gizmo_arm ap_gizmo_mim gizmo_arm widget_schema],
+      )
+      entities = query.elements(kind: "entity")
+      expect(entities.map { |e| [e["schema"], e["element"]] }).to eq(
+        [
+          ["ap_gizmo_arm", "ap_gizmo"],
+          ["ap_gizmo_mim", "ap_gizmo_mapping"],
+          ["gizmo_arm", "calibrated_gizmo"],
+          ["gizmo_arm", "gizmo"],
+          ["widget_schema", "widget"],
+        ],
+      )
+      expect(query.elements.length).to be > entities.length
+      expect(entities.first).to include(
+        "kind" => "entity", "schema" => "ap_gizmo_arm",
+      )
+      expect { query.elements(kind: "bogus") }
+        .to raise_error(described_class::UsageError, /unknown kind/)
+    end
+  end
+
   describe "#entity" do
     it "returns supertypes, attributes, where rules, and source" do
       payload = query.entity("gizmo_arm.calibrated_gizmo")
