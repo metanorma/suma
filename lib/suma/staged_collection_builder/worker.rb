@@ -151,9 +151,8 @@ module Suma
       def render_member(manifest_path, ctx, out)
         compile = { install_fonts: false }
         compile[:novalid] = true if ctx.no_valid == "1"
-        collection = Metanorma::Collection.parse(
-          manifest_path, novalid: compile[:novalid]
-        )
+        collection = Metanorma::Collection.parse(manifest_path,
+                                                 novalid: compile[:novalid])
         collection.render(
           format: [:xml], output_folder: out,
           preserve_unresolved: true, artifact_store_dir: ctx.store_dir,
