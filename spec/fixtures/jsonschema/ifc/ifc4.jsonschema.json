@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "IfcIdentifier": {
+      "type": "string"
+    },
+    "IfcLabel": {
+      "type": "string"
+    },
+    "IfcRoom": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/IfcSpace"
+        }
+      ],
+      "properties": {
+        "FloorArea": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "FloorArea"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "IfcRoot": {
+      "properties": {
+        "Description": {
+          "$ref": "#/$defs/IfcLabel"
+        },
+        "GlobalId": {
+          "$ref": "#/$defs/IfcLabel"
+        },
+        "Name": {
+          "$ref": "#/$defs/IfcLabel"
+        }
+      },
+      "required": [
+        "GlobalId"
+      ],
+      "type": "object"
+    },
+    "IfcSlab": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/IfcRoot"
+        }
+      ],
+      "properties": {
+        "Thickness": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "Thickness"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "IfcSpace": {
+      "properties": {
+        "LongName": {
+          "$ref": "#/$defs/IfcLabel"
+        }
+      },
+      "type": "object"
+    },
+    "IfcWall": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/IfcRoot"
+        }
+      ],
+      "properties": {
+        "PredefinedType": {
+          "$ref": "#/$defs/IfcWallTypeEnum"
+        },
+        "Tag": {
+          "$ref": "#/$defs/IfcIdentifier"
+        }
+      },
+      "required": [
+        "PredefinedType"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "IfcWallTypeEnum": {
+      "enum": [
+        "solid",
+        "partitioned"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "urn:example:ifc:tech:ifc4",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ifc4"
+}

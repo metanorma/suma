@@ -1,0 +1,24 @@
+{
+  "$defs": {
+    "ap_gizmo_mapping": {
+      "allOf": [
+        {
+          "$ref": "urn:iso:std:iso:10303:-2:ed-2:en:tech:ap_gizmo_arm#/$defs/ap_gizmo"
+        }
+      ],
+      "properties": {
+        "mapped": {
+          "$ref": "urn:iso:std:iso:10303:-2:ed-2:en:tech:gizmo_arm#/$defs/calibrated_gizmo"
+        }
+      },
+      "required": [
+        "mapped"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    }
+  },
+  "$id": "urn:iso:std:iso:10303:-2:ed-2:en:tech:ap_gizmo_mim",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ap_gizmo_mim"
+}

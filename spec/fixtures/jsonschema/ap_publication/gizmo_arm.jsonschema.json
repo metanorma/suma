@@ -1,0 +1,48 @@
+{
+  "$defs": {
+    "calibrated_gizmo": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/gizmo"
+        }
+      ],
+      "description": "WHERE sane_factor: calibration_factor > 0.0;",
+      "properties": {
+        "calibration_factor": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "calibration_factor"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "gizmo": {
+      "properties": {
+        "designation": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/gizmo_state"
+        }
+      },
+      "required": [
+        "designation",
+        "state"
+      ],
+      "type": "object"
+    },
+    "gizmo_state": {
+      "enum": [
+        "idle",
+        "spinning",
+        "stopped"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "urn:iso:std:iso:10303:-2:ed-2:en:tech:gizmo_arm",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gizmo_arm"
+}

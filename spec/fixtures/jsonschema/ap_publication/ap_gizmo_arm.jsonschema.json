@@ -1,0 +1,22 @@
+{
+  "$defs": {
+    "ap_gizmo": {
+      "properties": {
+        "base": {
+          "$ref": "urn:iso:std:iso:10303:-2:ed-2:en:tech:widget_schema#/$defs/widget"
+        },
+        "state": {
+          "$ref": "urn:iso:std:iso:10303:-2:ed-2:en:tech:gizmo_arm#/$defs/gizmo_state"
+        }
+      },
+      "required": [
+        "base",
+        "state"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "urn:iso:std:iso:10303:-2:ed-2:en:tech:ap_gizmo_arm",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ap_gizmo_arm"
+}

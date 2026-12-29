@@ -20,6 +20,7 @@ to build the following artifacts:
 * EXPRESS links validation and extraction
 * Schema listing file generation
 * OWL/Turtle projection with structural validation
+* EXPRESS to JSON Schema 2020-12 projection with structural validation
 * Typed change manifests, changelogs, and dependency impact analysis
 * Glossarist terminology and hierarchical registers with edition metadata
 * Dereferenceable URN artifacts (canonical JSON + static HTML)
@@ -79,7 +80,7 @@ $ suma
   suma check_svg_quality [PATH]                                       # Check SVG quality
   suma compare TRIAL_SCHEMA REFERENCE_SCHEMA                          # Compare schemas; typed changes, impact
   suma convert-jsdai XML_FILE IMAGE_FILE OUTPUT_DIR                   # Convert JSDAI XML and image files to SVG and EXP
-  suma export *FILES -o OUTPUT                                        # Export EXPRESS schemas or project them to OWL
+  suma export *FILES -o OUTPUT                                        # Export EXPRESS schemas, or project to OWL / JSON Schema
   suma extract-terms SCHEMA_MANIFEST_FILE GLOSSARIST_OUTPUT_PATH      # Extract entity concepts to Glossarist v3
   suma ingest-translations CONCEPTS_DIR TRANSLATIONS_FILE [-o OUT]    # Overlay translated content onto extracted concepts
   suma generate-register SCHEMA_MANIFEST_FILE OUTPUT_PATH             # Generate hierarchical register.yaml
@@ -900,6 +901,48 @@ $ suma export --format owl --urn urn:iso:std:iso:10303:-2:ed-2:en \
     -o OUTPUT schemas.yaml
 $ suma export --format owl --corpus --urn urn:iso:std:iso:10303:-2:ed-2:en \
     -o OUTPUT schemas.yaml
+----
+
+=== JSON Schema projection
+
+`suma export --format jsonschema` projects the manifest into JSON Schema
+2020-12 (`https://json-schema.org/draft/2020-12/schema`): one
+`<schema_id>.jsonschema.json` per schema under its category directory, or a
+single `corpus.jsonschema.json` with `--corpus` (each schema embedded as a
+`$id`-bearing resource, so cross-schema `$ref`s resolve through `$id`).
+
+* root: `$schema`, `$id` (`<base>:tech:<schema_id>`; `--urn` defaults to
+  `urn:suma`), `title`, `$defs` with every declared entity and type (sorted
+  keys, canonical JSON)
+* entity: `type: object`, explicit attributes as `properties`, `required` =
+  non-OPTIONAL attributes, supertypes via `allOf: [{"$ref": ...}]`; derived
+  and inverse attributes are omitted
+* attribute domains and SELECT branches: `$ref` (`#/$defs/<name>` local,
+  `<urn>:tech:<target>#/$defs/<name>` cross-schema); SELECT becomes `oneOf`
+* ENUMERATION: `type: string` with `enum` in declaration order
+* defined simple types: `integer`/`number`/`string`/`boolean` aliases;
+  `STRING(n)` maps to `maxLength` (`minLength` + `maxLength` when `FIXED`);
+  `BINARY` is a base64 string (`contentEncoding: base64`)
+* aggregates: `type: array` with `items`, `minItems`/`maxItems`
+  (`ARRAY [lo:hi]` is fixed length `hi - lo + 1`), `uniqueItems` for `SET`
+  and `UNIQUE` aggregates; nested aggregates recurse
+* WHERE rules and remarks become `description` annotations (non-executable
+  v1 scope)
+
+Closed-world choice: JSON Schema's `additionalProperties` does not see
+`allOf` properties, so entities extended by `SUBTYPE OF` stay open (a closed
+base would reject subtype instances). Leaf entities with no supertypes use
+`additionalProperties: false`; leaf entities with supertypes use
+`unevaluatedProperties: false`. The projection is validated before writing:
+every `$ref` resolves locally or through a known corpus `$id`, every declared
+entity/type has a definition, and no dangling definitions remain.
+
+[source,sh]
+----
+$ suma export --format jsonschema --urn urn:iso:std:iso:10303:-2:ed-2:en \
+    -o OUTPUT schemas.yaml
+$ suma export --format jsonschema --corpus \
+    --urn urn:iso:std:iso:10303:-2:ed-2:en -o OUTPUT schemas.yaml
 ----
 
 === Package concepts for the Vocabulary Browser

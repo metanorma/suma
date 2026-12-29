@@ -1,0 +1,101 @@
+{
+  "$defs": {
+    "box": {
+      "additionalProperties": false,
+      "properties": {
+        "dims": {
+          "items": {
+            "$ref": "#/$defs/score"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "primary": {
+          "$ref": "#/$defs/shape_select"
+        }
+      },
+      "required": [
+        "dims",
+        "primary"
+      ],
+      "type": "object"
+    },
+    "code": {
+      "maxLength": 8,
+      "type": "string"
+    },
+    "code_alias": {
+      "$ref": "#/$defs/code"
+    },
+    "code_list": {
+      "items": {
+        "$ref": "#/$defs/code"
+      },
+      "maxItems": 5,
+      "minItems": 1,
+      "type": "array"
+    },
+    "fixed_code": {
+      "maxLength": 4,
+      "minLength": 4,
+      "type": "string"
+    },
+    "item": {
+      "additionalProperties": false,
+      "properties": {
+        "code_value": {
+          "$ref": "#/$defs/code"
+        },
+        "labels": {
+          "$ref": "#/$defs/code_list"
+        },
+        "score_value": {
+          "$ref": "#/$defs/score"
+        },
+        "tags": {
+          "$ref": "#/$defs/tag_set"
+        }
+      },
+      "required": [
+        "code_value",
+        "labels",
+        "tags"
+      ],
+      "type": "object"
+    },
+    "score": {
+      "description": "WHERE non_negative: SELF >= 0.0;",
+      "type": "number"
+    },
+    "shape_select": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/code_alias"
+        },
+        {
+          "$ref": "#/$defs/item"
+        }
+      ]
+    },
+    "tag_set": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 0,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "unique_list": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 0,
+      "type": "array",
+      "uniqueItems": true
+    }
+  },
+  "$id": "urn:example:rich:tech:rich_schema",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rich_schema"
+}

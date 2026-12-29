@@ -1,0 +1,4 @@
+---
+schemas:
+  rich_schema:
+    path: rich_schema.exp
