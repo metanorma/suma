@@ -26,6 +26,7 @@ to build the following artifacts:
 * Dereferenceable URN artifacts (canonical JSON + static HTML)
 * Corpus query CLI (entity, usages, schema, path, search)
 * MCP stdio server exposing corpus tools and resources to AI agents
+* SARIF 2.1.0 diagnostics for every validation gate (`--sarif`)
 * Incremental, parallel, and cached corpus builds
 * Reproducible outputs with verifiable, optionally signed provenance
 * Integration with the Metanorma ecosystem
@@ -354,6 +355,42 @@ Or an MCP JSON client configuration:
   }
 }
 ----
+
+=== SARIF diagnostics
+
+Every validation gate can emit a SARIF 2.1.0 log in addition to its normal
+human or JSON/YAML output:
+
+[source,sh]
+----
+$ suma validate closure SCHEMAS_MANIFEST [DOCUMENTS_PATH] [--sarif FILE|-] [--format terminal|json|yaml|sarif]
+$ suma validate links SCHEMAS_FILE DOCUMENTS_PATH [OUTPUT_FILE] [--sarif FILE|-]
+$ suma validate anchors SCHEMA_DOCS_PATH [--sarif FILE|-]
+$ suma validate svgmap SCHEMAS_MANIFEST [--sarif FILE|-]
+$ suma validate mappings DOCUMENTS_PATH [--sarif FILE|-]
+$ suma delivery verify SITE_DIR [--sarif FILE|-]
+----
+
+`--sarif FILE` writes the log after the check runs; `--sarif -` writes it to
+stdout (suppressing human output so stdout stays valid SARIF). Exit codes are
+unchanged: a failing gate still fails, and the SARIF log is an additional
+output. `validate closure --format sarif` is a synonym for writing the log to
+stdout. Passing runs emit a valid log with an empty `results` array.
+
+Rule catalog (stable ids, all error-level, sorted in every log):
+
+* `SUMA_CLOSURE_UNRESOLVED` — unresolved EXPRESS-internal reference
+* `SUMA_LINK_UNRESOLVED` — unresolved `<<express:...>>` link
+* `SUMA_ANCHOR_DEAD` — dead anchor or in-page link in rendered schema docs
+* `SUMA_SVGMAP_MISSING_IMAGE` / `SUMA_SVGMAP_MISSING_SHAPE` /
+  `SUMA_SVGMAP_UNLISTED_SHAPE` / `SUMA_SVGMAP_UNREADABLE_FILE` — svgmap gate
+* `SUMA_MAPPING_DRIFT` — module mapping drift
+* `SUMA_DELIVERY_BROKEN_LINK` / `SUMA_DELIVERY_BROKEN_FRAGMENT` /
+  `SUMA_DELIVERY_BROKEN_HOTSPOT` — stitched-site verifier
+
+Results carry `artifactLocation.uri` relative to the invocation directory
+(forward slashes) and `region.startLine` where the validator knows a line;
+extra validator detail is preserved in `properties.fullDescription`.
 
 === Generate schemas command
 
