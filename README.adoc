@@ -23,6 +23,7 @@ to build the following artifacts:
 * Typed change manifests, changelogs, and dependency impact analysis
 * Glossarist terminology and hierarchical registers with edition metadata
 * Dereferenceable URN artifacts (canonical JSON + static HTML)
+* Corpus query CLI (entity, usages, schema, path, search)
 * Incremental, parallel, and cached corpus builds
 * Reproducible outputs with verifiable, optionally signed provenance
 * Integration with the Metanorma ecosystem
@@ -82,6 +83,7 @@ $ suma
   suma ingest-translations CONCEPTS_DIR TRANSLATIONS_FILE [-o OUT]    # Overlay translated content onto extracted concepts
   suma generate-register SCHEMA_MANIFEST_FILE OUTPUT_PATH             # Generate hierarchical register.yaml
   suma generate-schemas METANORMA_MANIFEST_FILE SCHEMA_MANIFEST_FILE  # Generate a schema manifest from a site manifest
+  suma query SUBCOMMAND ...ARGS                                       # Query the schema corpus: entity, usages, schema, path, search
   suma reformat EXPRESS_FILE_PATH                                     # Reformat EXPRESS files
   suma resolve [URN] --manifest=MANIFEST -o OUTPUT                    # Emit canonical JSON + HTML for URNs
   suma package-gcr CONCEPTS_DIR --register=REGISTER -o OUTPUT         # Package concepts into a .gcr archive
@@ -270,6 +272,45 @@ point at an existing id. It exits non-zero on violations.
 $ suma validate anchors SCHEMA_DOCS_PATH
 ----
 
+
+=== Query command
+
+The `query` command group answers questions about a parsed schema corpus without
+ad-hoc scripts. It reads the same `schemas.yaml` manifest as `export` and
+`resolve`, parses every schema once, and emits terminal, JSON, or YAML output
+(JSON is canonical: sorted keys, trailing newline, byte-deterministic).
+
+[source,sh]
+----
+$ suma query entity SCHEMA.ENTITY    --manifest SCHEMAS_YAML [--urn URN] [--format terminal|json|yaml]
+$ suma query usages NAME             --manifest SCHEMAS_YAML [--urn URN] [--format terminal|json|yaml]
+$ suma query schema SCHEMA_ID        --manifest SCHEMAS_YAML [--urn URN] [--format terminal|json|yaml]
+$ suma query path FROM TO            --manifest SCHEMAS_YAML [--format terminal|json|yaml]
+$ suma query search PATTERN          --manifest SCHEMAS_YAML [--kind KIND] [--regex] [--urn URN] [--format terminal|json|yaml]
+----
+
+* `entity` shows supertypes (direct and transitive, resolved across schemas),
+  subtypes, attributes (with `OPTIONAL`, `DERIVE`, and `INVERSE` markers),
+  where rules, and the owning schema's interface edges. It accepts
+  `schema.entity` or, with `--urn`, `<base>:tech:<schema>.<entity>`.
+* `usages` lists every declaration site referencing a declared name across the
+  corpus — attribute domains, SELECT branches, aggregate element types,
+  type aliases, subtype lists and supertype expressions, subtype constraints,
+  function/rule/constant references, and interface item lists (renames resolve
+  to the original declaration) — grouped by schema and owner.
+* `schema` reports element counts per kind, direct interface targets with
+  kinds and items, the transitive dependency closure, and transitive
+  dependents.
+* `path` prints the shortest directed interface path (USE/REFERENCE edges)
+  between two schemas.
+* `search` matches declared element names case-insensitively (substring, or a
+  case-insensitive regular expression with `--regex`), optionally filtered by
+  `--kind`.
+
+Exit codes: `0` on a hit; `1` for an unknown schema, element, or name, or a
+disconnected path; `2` for usage errors (missing `--manifest`, unknown
+`--format` or `--kind`, invalid regular expression, `--urn` required for URN
+input).
 
 === Generate schemas command
 

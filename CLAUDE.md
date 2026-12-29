@@ -46,6 +46,11 @@ exe/suma generate-register SCHEMA_YAML OUT_DIR -u URN --id ID --ref REF  # Gener
 exe/suma validate links SCHEMAS_FILE DOCS_PATH          # Validate EXPRESS cross-reference links
 exe/suma validate closure SCHEMAS_MANIFEST [DOCUMENTS_PATH]  # Referential closure: every reference resolves (exit 1 on violations)
 exe/suma validate anchors SCHEMA_DOCS_PATH              # Rendered docs: every xref and in-page link resolves (exit 1 on dead links)
+exe/suma query entity SCHEMA.ENTITY --manifest SCHEMAS_YAML  # Entity detail: supertypes, subtypes, attributes, where rules, interfaces
+exe/suma query usages NAME --manifest SCHEMAS_YAML      # Declaration sites referencing NAME across the corpus
+exe/suma query schema SCHEMA_ID --manifest SCHEMAS_YAML  # Schema counts, interfaces, dependency closure, dependents
+exe/suma query path FROM TO --manifest SCHEMAS_YAML    # Shortest directed interface path between two schemas
+exe/suma query search PATTERN --manifest SCHEMAS_YAML [--kind KIND] [--regex]  # Search declared element names (case-insensitive)
 ```
 
 ## Schema profiles
@@ -100,6 +105,7 @@ per-publication parent section.
 - **`SchemaDiscovery`** — schema-config I/O service on a single manifest node (`load_config` from `schemas.yaml`, `build_doc_entries`, `build_added_manifest`)
 - **`SchemaIndex`** — O(1) lookup index for schema and element names, used by `LinkValidator`
 - **`ChangeClassification` / `ChangeManifest` / `ChangeImpact`** — S3 typed change ontology: eengine actions are classified (additive/compatible/breaking/editorial), the typed manifest (`change-entry` records via lutaml) is emitted alongside `.changes.yaml` with a markdown changelog, and impact analysis walks `CorpusGraph#dependents_of` to report affected schemas and AP publications
+- **`Query`** — S7 corpus query surface (`suma query entity|usages|schema|path|search`): loads a schema manifest once, reuses `CorpusGraph` for interface/closure facts, indexes declared elements and reference sites (attribute domains, SELECT branches, aggregates, subtype lists/expressions, subtype constraints, interfaces with rename resolution), and returns plain data for terminal/JSON/YAML output. Unknown schema/element/name exits 1; usage errors exit 2
 - **`CorpusGraph`** — the declared-element graph of a whole schema collection: schemas, declared elements, USE/REFERENCE interface edges; the resolution substrate for `ClosureValidator` (and later change-impact/incremental builds)
 - **`ClosureValidator`** — S1 referential closure: extracts every EXPRESS-internal reference (attribute domains, SELECT/aggregate branches, where-rule expressions, subtype constraints, supertype/subtype lists, rule applies-to, interfaces) and resolves it against a `CorpusGraph`; zero violations is the corpus well-formedness gate (`rake closure`)
 - **`OwlProjection`** — S2 formal semantics: projects a parsed corpus into OWL/Turtle. Entities → `owl:Class`; `SUBTYPE OF` → `rdfs:subClassOf`; SELECT → `owl:unionOf`; enums → `owl:oneOf` named individuals; simple type aliases → `rdfs:Datatype`; explicit/derived/inverse attributes → object/datatype properties attached through named `owl:Restriction` nodes (cardinality from optionality and aggregate bounds); WHERE rules and DERIVE/INVERSE clauses → annotated (`rdfs:comment`) constraints. IRIs come from `Urn` (`<base>:tech:<schema>.<element>`), per-schema ontologies declare `owl:imports` for their `USE FROM`/`REFERENCE` targets, and the corpus ontology imports every schema. `#validate` checks materialization, property declarations, orphan classes, and superclass acyclicity. Output contains no blank nodes, so projections are deterministic and golden-comparable

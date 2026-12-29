@@ -1,0 +1,36 @@
+schema base_schema;
+
+TYPE shape_select = SELECT (circle, square);
+END_TYPE;
+
+TYPE shape_list = LIST [1:?] OF circle;
+END_TYPE;
+
+TYPE base_id = STRING;
+END_TYPE;
+
+TYPE base_id_alias = base_id;
+END_TYPE;
+
+ENTITY circle;
+  radius : REAL;
+END_ENTITY;
+
+ENTITY square;
+  side : REAL;
+END_ENTITY;
+
+ENTITY super_shape
+  ABSTRACT SUPERTYPE OF (ONEOF (sub_shape));
+  name : base_id;
+END_ENTITY;
+
+ENTITY sub_shape
+  SUBTYPE OF (super_shape);
+END_ENTITY;
+
+ENTITY sub_sub_shape
+  SUBTYPE OF (sub_shape);
+END_ENTITY;
+
+END_SCHEMA;

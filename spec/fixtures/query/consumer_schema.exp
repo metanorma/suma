@@ -1,0 +1,15 @@
+schema consumer_schema;
+
+USE FROM base_schema (circle AS round_circle);
+REFERENCE FROM base_schema (shape_select);
+
+ENTITY disk;
+  boundary : round_circle;
+  shape : shape_select;
+END_ENTITY;
+
+SUBTYPE_CONSTRAINT shape_constraint FOR super_shape;
+  TOTAL_OVER (sub_shape);
+END_SUBTYPE_CONSTRAINT;
+
+END_SCHEMA;

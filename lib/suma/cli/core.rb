@@ -204,6 +204,10 @@ module Suma
       desc "validate SUBCOMMAND ...ARGS", "Validate express documents"
       subcommand "validate", Cli::Validate
 
+      desc "query SUBCOMMAND ...ARGS",
+           "Query the schema corpus: entity, usages, schema, path, search"
+      subcommand "query", Cli::Query
+
       desc "srl SUBCOMMAND ...ARGS", "SRL delivery: stitch per-part bundles into one site"
       subcommand "delivery", Cli::Delivery
 

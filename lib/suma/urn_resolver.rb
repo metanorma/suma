@@ -65,7 +65,7 @@ module Suma
     # Write JSON and HTML for one URN.
     def write_urn(urn, output_directory)
       payload = resolve(urn)
-      json = canonical_json(payload)
+      json = CanonicalJson.dump(payload)
       write_file(output_directory, urn, "json", json)
       write_file(output_directory, urn, "html", html_document(urn, json))
     end
@@ -295,22 +295,6 @@ module Suma
         "name" => section.name("eng"),
         "children" => Array(section.children).map { |s| section_payload(s) },
       }
-    end
-
-    # Deterministic documents: sorted object keys, trailing newline.
-    def canonical_json(value)
-      "#{JSON.pretty_generate(canonicalize(value))}\n"
-    end
-
-    def canonicalize(value)
-      case value
-      when Hash
-        value.keys.sort.to_h { |key| [key, canonicalize(value[key])] }
-      when Array
-        value.map { |item| canonicalize(item) }
-      else
-        value
-      end
     end
 
     def write_file(output_directory, urn, extension, content)
