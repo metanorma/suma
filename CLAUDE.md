@@ -51,6 +51,7 @@ exe/suma query usages NAME --manifest SCHEMAS_YAML      # Declaration sites refe
 exe/suma query schema SCHEMA_ID --manifest SCHEMAS_YAML  # Schema counts, interfaces, dependency closure, dependents
 exe/suma query path FROM TO --manifest SCHEMAS_YAML    # Shortest directed interface path between two schemas
 exe/suma query search PATTERN --manifest SCHEMAS_YAML [--kind KIND] [--regex]  # Search declared element names (case-insensitive)
+exe/suma mcp --manifest SCHEMAS_YAML [--urn URN] [--concepts DIR --register register.yaml]  # Serve the corpus over MCP (stdio JSON-RPC)
 ```
 
 ## Schema profiles
@@ -105,6 +106,7 @@ per-publication parent section.
 - **`SchemaDiscovery`** — schema-config I/O service on a single manifest node (`load_config` from `schemas.yaml`, `build_doc_entries`, `build_added_manifest`)
 - **`SchemaIndex`** — O(1) lookup index for schema and element names, used by `LinkValidator`
 - **`ChangeClassification` / `ChangeManifest` / `ChangeImpact`** — S3 typed change ontology: eengine actions are classified (additive/compatible/breaking/editorial), the typed manifest (`change-entry` records via lutaml) is emitted alongside `.changes.yaml` with a markdown changelog, and impact analysis walks `CorpusGraph#dependents_of` to report affected schemas and AP publications
+- **`Mcp::Server`** — S8 Model Context Protocol server over stdio: `#handle` is a pure JSON-RPC 2.0 dispatcher (initialize/ping/tools/resources; -32601/-32602/-32700 protocol errors, tool-level `isError` results) exposing `Query` tools (`list_schemas`, `get_schema`, `get_entity`, `find_usages`, `search_elements`, `find_dependents`, `resolve_urn`) and `suma://schema|entity/...` resources; `#run` is the newline-delimited loop behind `suma mcp`
 - **`Query`** — S7 corpus query surface (`suma query entity|usages|schema|path|search`): loads a schema manifest once, reuses `CorpusGraph` for interface/closure facts, indexes declared elements and reference sites (attribute domains, SELECT branches, aggregates, subtype lists/expressions, subtype constraints, interfaces with rename resolution), and returns plain data for terminal/JSON/YAML output. Unknown schema/element/name exits 1; usage errors exit 2
 - **`CorpusGraph`** — the declared-element graph of a whole schema collection: schemas, declared elements, USE/REFERENCE interface edges; the resolution substrate for `ClosureValidator` (and later change-impact/incremental builds)
 - **`ClosureValidator`** — S1 referential closure: extracts every EXPRESS-internal reference (attribute domains, SELECT/aggregate branches, where-rule expressions, subtype constraints, supertype/subtype lists, rule applies-to, interfaces) and resolves it against a `CorpusGraph`; zero violations is the corpus well-formedness gate (`rake closure`)

@@ -39,6 +39,7 @@ module Suma
   autoload :LinkValidator,          "suma/link_validator"
   autoload :ManifestTraverser,      "suma/manifest_traverser"
   autoload :MappingDrift,           "suma/mapping_drift"
+  autoload :Mcp,                    "suma/mcp"
   autoload :NoteProcessor,          "suma/note_processor"
   autoload :NullCache,              "suma/null_cache"
   autoload :OutputCanonicalizer,    "suma/output_canonicalizer"

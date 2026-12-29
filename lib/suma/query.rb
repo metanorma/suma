@@ -329,6 +329,29 @@ module Suma
       load_corpus
     end
 
+    # Declared schema ids in deterministic (case-insensitive) order.
+    #
+    # @return [Array<String>]
+    def schema_ids
+      @schemas.map(&:id).sort_by(&:downcase)
+    end
+
+    # Every declared element, optionally filtered by kind, in the same
+    # deterministic order as {#search}.
+    #
+    # @param kind [String, nil]
+    # @return [Array<Hash>]
+    # @raise [UsageError] unknown kind
+    def elements(kind: nil)
+      validate_search_kind!(kind)
+      elements = @declarations.each_value.flat_map do |declarations|
+        declarations.filter_map do |declaration|
+          element_match(declaration, kind)
+        end
+      end
+      elements.sort_by { |match| match_sort_key(match) }
+    end
+
     # Entity detail: kind, owning schema, source file, URN (when a URN
     # base was supplied), supertypes (direct + transitive), subtypes,
     # attributes, where rules, and the owning schema's interface edges.
@@ -836,6 +859,12 @@ module Suma
 
     def match_sort_key(match)
       [match["schema"].downcase, match["element"].downcase, match["kind"]]
+    end
+
+    def element_match(declaration, kind)
+      return nil if kind && declaration.kind != kind
+
+      match_payload(declaration)
     end
 
     def match_payload(declaration)
