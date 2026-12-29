@@ -1,0 +1,122 @@
+{
+  "$defs": {
+    "assembly": {
+      "additionalProperties": false,
+      "properties": {
+        "components": {
+          "items": {
+            "$ref": "#/$defs/part"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "primary_item": {
+          "$ref": "#/$defs/item_select"
+        }
+      },
+      "required": [
+        "components",
+        "primary_item"
+      ],
+      "type": "object"
+    },
+    "bolt": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/part"
+        }
+      ],
+      "properties": {
+        "diameter": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "diameter"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "item_select": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/assembly"
+        },
+        {
+          "$ref": "#/$defs/part"
+        }
+      ]
+    },
+    "label_type": {
+      "type": "string"
+    },
+    "nut": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/part"
+        }
+      ],
+      "properties": {
+        "thread": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "thread"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "part": {
+      "description": "WHERE positive_weight: weight > 0.0;",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/label_type"
+        },
+        "note": {
+          "type": "string"
+        },
+        "sides": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "type": "array"
+        },
+        "status_value": {
+          "$ref": "#/$defs/status"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "weight": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "sides",
+        "status_value",
+        "tags",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "status": {
+      "enum": [
+        "active",
+        "inactive"
+      ],
+      "type": "string"
+    }
+  },
+  "$id": "urn:example:owl:example:ed-1:en:tech:example_schema",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "example_schema"
+}

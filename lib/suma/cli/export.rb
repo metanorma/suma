@@ -37,14 +37,16 @@ module Suma
       option :profile, type: :string, default: "iso10303",
                        desc: "Corpus profile (iso10303, generic, or ifc)"
       option :format, type: :string, default: "express", banner: "FORMAT",
-                      desc: "Output format: express (default) or owl"
+                      desc: "Output format: express (default), owl, or " \
+                            "jsonschema"
       option :corpus, type: :boolean, default: false,
-                      desc: "OWL only: emit one ontology for the whole " \
-                            "manifest instead of one per schema"
+                      desc: "OWL/JSON Schema: emit one document for the " \
+                            "whole manifest instead of one per schema"
       option :urn, type: :string, banner: "URN",
-                   desc: "OWL only: base URN for IRIs, before the " \
-                         ":tech component " \
-                         "(e.g. urn:iso:std:iso:10303:-2:ed-2:en)"
+                   desc: "OWL/JSON Schema: base URN before the :tech " \
+                         "component (e.g. urn:iso:std:iso:10303:-2:ed-2:en); " \
+                         "required for owl, defaults to urn:suma for " \
+                         "jsonschema"
 
       def export(*files)
         require "expressir"
@@ -74,9 +76,11 @@ module Suma
           run_express(files, options)
         when "owl"
           run_owl(files, options)
+        when "jsonschema"
+          run_jsonschema(files, options)
         else
           raise ArgumentError, "Unsupported format: #{options[:format]}. " \
-                               "Use express or owl."
+                               "Use express, owl, or jsonschema."
         end
       end
 
@@ -124,16 +128,69 @@ module Suma
       def write_schema_ontologies(projection, manifest_file)
         manifest = Expressir::SchemaManifest.from_file(manifest_file)
         manifest.schemas.each do |entry|
-          target = output_root
-            .join(SchemaCategory.for_schema(
-              id: entry.id, path: entry.path,
-              profile: options[:profile]
-            ).directory)
-            .join("#{entry.id}.ttl")
+          target = schema_target(entry, "ttl")
           write_ontology(projection, target,
                          projection.to_turtle(schema_id: entry.id),
                          schema_id: entry.id)
         end
+      end
+
+      # JSON Schema projection: one document per schema under its
+      # category directory, or one combined corpus document with
+      # --corpus (each schema embedded as a `$id`-bearing resource).
+      def run_jsonschema(files, options)
+        validate_jsonschema_input!(files, options)
+        projection = JsonSchemaProjection.new(files.first, urn: options[:urn])
+        if options[:corpus]
+          target = output_root.join("corpus.jsonschema.json")
+          write_json_schema(projection, target, projection.corpus_document)
+        else
+          write_schema_json_schemas(projection, files.first)
+        end
+      end
+
+      def validate_jsonschema_input!(files, options)
+        unless bundle_input?(files)
+          raise ArgumentError,
+                "--format jsonschema requires exactly one schema " \
+                "manifest file (.yml/.yaml) as input"
+        end
+        return unless options[:publication]
+
+        raise ArgumentError,
+              "--publication bundles EXPRESS files and cannot be " \
+              "combined with --format jsonschema"
+      end
+
+      def write_schema_json_schemas(projection, manifest_file)
+        manifest = Expressir::SchemaManifest.from_file(manifest_file)
+        manifest.schemas.each do |entry|
+          target = schema_target(entry, "jsonschema.json")
+          write_json_schema(projection, target,
+                            projection.document(entry.id),
+                            schema_id: entry.id)
+        end
+      end
+
+      def write_json_schema(projection, target, document, schema_id: nil)
+        problems = projection.validate_document(document, schema_id: schema_id)
+        unless problems.empty?
+          raise Error, "JSON Schema projection of #{target} is invalid: " \
+                       "#{problems.join('; ')}"
+        end
+
+        FileUtils.mkdir_p(target.dirname)
+        File.write(target, CanonicalJson.dump(document))
+        Utils.log "Wrote JSON Schema: #{target}"
+      end
+
+      def schema_target(entry, extension)
+        output_root
+          .join(SchemaCategory.for_schema(
+            id: entry.id, path: entry.path,
+            profile: options[:profile]
+          ).directory)
+          .join("#{entry.id}.#{extension}")
       end
 
       def write_ontology(projection, target, turtle, schema_id: nil)

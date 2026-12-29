@@ -183,14 +183,16 @@ module Suma
       option :profile, type: :string, default: "iso10303",
                        desc: "Corpus profile (iso10303, generic, or ifc)"
       option :format, type: :string, default: "express", banner: "FORMAT",
-                      desc: "Output format: express (default) or owl"
+                      desc: "Output format: express (default), owl, or " \
+                            "jsonschema"
       option :corpus, type: :boolean, default: false,
-                      desc: "OWL only: emit one ontology for the whole " \
-                            "manifest instead of one per schema"
+                      desc: "OWL/JSON Schema: emit one document for the " \
+                            "whole manifest instead of one per schema"
       option :urn, type: :string, banner: "URN",
-                   desc: "OWL only: base URN for IRIs, before the " \
-                         ":tech component " \
-                         "(e.g. urn:iso:std:iso:10303:-2:ed-2:en)"
+                   desc: "OWL/JSON Schema: base URN before the :tech " \
+                         "component (e.g. urn:iso:std:iso:10303:-2:ed-2:en); " \
+                         "required for owl, defaults to urn:suma for " \
+                         "jsonschema"
       def export(*_files)
         Cli::Export.start
       end

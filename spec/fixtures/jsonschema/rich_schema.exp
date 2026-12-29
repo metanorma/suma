@@ -1,0 +1,41 @@
+SCHEMA rich_schema;
+
+TYPE code = STRING(8);
+END_TYPE;
+
+TYPE fixed_code = STRING(4) FIXED;
+END_TYPE;
+
+TYPE score = REAL;
+WHERE
+  non_negative : SELF >= 0.0;
+END_TYPE;
+
+TYPE code_list = LIST [1:5] OF code;
+END_TYPE;
+
+TYPE tag_set = SET [0:?] OF STRING;
+END_TYPE;
+
+TYPE unique_list = LIST [0:?] OF UNIQUE STRING;
+END_TYPE;
+
+TYPE code_alias = code;
+END_TYPE;
+
+TYPE shape_select = SELECT (item, code_alias);
+END_TYPE;
+
+ENTITY item;
+  code_value : code;
+  score_value : OPTIONAL score;
+  labels : code_list;
+  tags : tag_set;
+END_ENTITY;
+
+ENTITY box;
+  dims : ARRAY [1:3] OF score;
+  primary : shape_select;
+END_ENTITY;
+
+END_SCHEMA;

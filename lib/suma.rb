@@ -32,6 +32,7 @@ module Suma
   autoload :CollectionGraph,        "suma/collection_graph"
   autoload :EengineConverter,       "suma/eengine_converter"
   autoload :GcrPackage,             "suma/gcr_package"
+  autoload :JsonSchemaProjection,   "suma/json_schema_projection"
   autoload :ExpressReformatter,     "suma/express_reformatter"
   autoload :ExpressSchema,          "suma/express_schema"
   autoload :LinkValidation,         "suma/link_validation"

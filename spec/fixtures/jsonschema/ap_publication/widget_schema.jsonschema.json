@@ -1,0 +1,22 @@
+{
+  "$defs": {
+    "widget": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/widget_name"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "type": "object"
+    },
+    "widget_name": {
+      "type": "string"
+    }
+  },
+  "$id": "urn:iso:std:iso:10303:-2:ed-2:en:tech:widget_schema",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "widget_schema"
+}
