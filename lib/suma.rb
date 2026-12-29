@@ -46,6 +46,7 @@ module Suma
   autoload :OutputCanonicalizer,    "suma/output_canonicalizer"
   autoload :OwlProjection,          "suma/owl_projection"
   autoload :Delivery, "suma/delivery"
+  autoload :Diagnostics, "suma/diagnostics"
   autoload :RegisterManifestGenerator, "suma/register_manifest_generator"
   autoload :SchemaCache,            "suma/schema_cache"
   autoload :SvgmapValidator,        "suma/svgmap_validator"

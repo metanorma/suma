@@ -43,12 +43,16 @@ module Suma
                                         "{imgs:, links:}) over the " \
                                         "per-page inventory; pages whose " \
                                         "counts changed fail the verify"
+      option :sarif, type: :string, banner: "FILE",
+                     desc: "Write SARIF 2.1.0 diagnostics to FILE " \
+                           "(- for stdout)"
 
       def verify(site_dir)
         expectations = load_expectations
         result = Suma::Delivery::SiteVerifier
           .new(site_dir, **verify_options(expectations)).verify
         log_verify(result)
+        emit_delivery_sarif(result.report, site_dir)
         verify_failures(result, failures(result, expectations))
       end
 
@@ -196,6 +200,15 @@ module Suma
       end
 
       private
+
+      def emit_delivery_sarif(report, site_dir)
+        return unless options[:sarif]
+
+        results = Suma::Diagnostics::Adapters.delivery(
+          report, site_dir: site_dir
+        )
+        SarifOutput.write(options[:sarif], results)
+      end
 
       def verify_options(expectations)
         { check_fragments: !options[:no_fragments],
