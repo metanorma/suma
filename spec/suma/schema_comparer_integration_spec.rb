@@ -27,8 +27,9 @@ RSpec.describe Suma::SchemaComparer do
         allow(Suma::Eengine::Wrapper).to receive(:available?).and_return(false)
       end
 
-      it "raises EengineNotAvailableError" do
-        comparer = described_class.new(schema_v2, schema_v1)
+      it "raises EengineNotAvailableError for explicit eengine" do
+        comparer = described_class.new(schema_v2, schema_v1,
+                                       engine: "eengine")
         expect { comparer.compare }
           .to raise_error(Suma::EengineNotAvailableError)
       end

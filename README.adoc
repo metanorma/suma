@@ -22,6 +22,7 @@ to build the following artifacts:
 * OWL/Turtle projection with structural validation
 * EXPRESS to JSON Schema 2020-12 projection with structural validation
 * Typed change manifests, changelogs, and dependency impact analysis
+* Native eengine-free EXPRESS schema diff (`compare --engine native|auto`)
 * Glossarist terminology and hierarchical registers with edition metadata
 * Dereferenceable URN artifacts (canonical JSON + static HTML)
 * Corpus query CLI (entity, usages, schema, path, search)
@@ -1093,18 +1094,34 @@ $ suma compare \
 
 The command:
 
-* Auto-detects git repository roots from schema file paths
-* Uses detected roots as stepmod paths for eengine
+* Selects the diff engine: `--engine auto` (default) uses `eengine` when it is
+  available on `PATH` and is not disabled (`EENGINE_DISABLED=true` forces the
+  native engine), `--engine eengine` requires `eengine`, and `--engine native`
+  runs with no external binary
+* Native diff compares declarations directly from the parsed Expressir models
+  (entities, types, functions, procedures, rules, constants, subtype
+  constraints, and entity-scoped attributes/where rules) and produces the same
+  `.changes.yaml`, `--typed-output`, `--changelog`, and `--impact` artifacts;
+  module mappings are out of native scope
+* Auto-detects git repository roots from schema file paths for eengine
 * Generates or updates `.changes.yaml` file in the trial schema directory
 * **Replaces** existing change version if the version already exists
 * **Adds** new change version if the version is different
 
 ==== Requirements
 
-This command requires `eengine` to be installed:
+Eengine is optional with `--engine native` (or `auto` when eengine is not
+installed). To install eengine:
 
 * macOS: https://github.com/expresslang/homebrew-eengine
 * Linux: https://github.com/expresslang/eengine-releases
+
+[example]
+.To compare without eengine
+[source,sh]
+----
+$ suma compare schema_new.exp schema_old.exp --version 2 --engine native
+----
 
 [example]
 .To compare schemas with auto-detection

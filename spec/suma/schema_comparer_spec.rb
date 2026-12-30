@@ -5,6 +5,8 @@ require "suma/eengine/wrapper"
 require "fileutils"
 require "tmpdir"
 
+# rubocop:disable RSpec/MultipleExpectations
+
 RSpec.describe Suma::SchemaComparer do
   let(:fixtures_dir) { File.expand_path("../fixtures/compare", __dir__) }
   let(:trial_schema) { File.join(fixtures_dir, "schema_v2.exp") }
@@ -24,10 +26,29 @@ RSpec.describe Suma::SchemaComparer do
         expect { comparer.compare }.to raise_error(Suma::SchemaNotFoundError)
       end
 
-      it "raises EengineNotAvailableError when eengine is missing" do
+      it "raises EengineNotAvailableError when engine is eengine and missing" do
         allow(Suma::Eengine::Wrapper).to receive(:available?).and_return(false)
-        comparer = described_class.new(trial_schema, reference_schema)
+        comparer = described_class.new(trial_schema, reference_schema,
+                                       engine: "eengine")
         expect { comparer.compare }.to raise_error(Suma::EengineNotAvailableError)
+      end
+
+      it "falls back to the native engine under auto when eengine is missing" do
+        allow(Suma::Eengine::Wrapper).to receive(:available?).and_return(false)
+        Dir.mktmpdir do |dir|
+          output = File.join(dir, "out.changes.yaml")
+          comparer = described_class.new(trial_schema, reference_schema,
+                                         version: "2", output: output)
+          expect(comparer.compare).to eq(output)
+          expect(File).to exist(output)
+        end
+      end
+
+      it "rejects an unknown engine" do
+        comparer = described_class.new(trial_schema, reference_schema,
+                                       engine: "warp")
+        expect { comparer.compare }
+          .to raise_error(ArgumentError, /Unsupported engine: warp/)
       end
     end
   end
@@ -72,3 +93,4 @@ RSpec.describe Suma::SchemaComparer do
     end
   end
 end
+# rubocop:enable RSpec/MultipleExpectations

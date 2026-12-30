@@ -41,6 +41,7 @@ module Suma
   autoload :ManifestTraverser,      "suma/manifest_traverser"
   autoload :MappingDrift,           "suma/mapping_drift"
   autoload :Mcp,                    "suma/mcp"
+  autoload :NativeSchemaDiffer,     "suma/native_schema_differ"
   autoload :NoteProcessor,          "suma/note_processor"
   autoload :NullCache,              "suma/null_cache"
   autoload :OutputCanonicalizer,    "suma/output_canonicalizer"

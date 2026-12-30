@@ -1,0 +1,87 @@
+SCHEMA native_demo;
+
+CONSTANT
+  max_items : REAL := 20.0;
+  added_const : INTEGER := 2;
+END_CONSTANT;
+
+TYPE changed_type = REAL;
+END_TYPE;
+
+TYPE enum_changed = ENUMERATION OF (one, two);
+END_TYPE;
+
+TYPE new_type = STRING;
+END_TYPE;
+
+TYPE where_type = REAL;
+WHERE
+  positive : SELF > 0.0;
+END_TYPE;
+
+ENTITY stable_entity;
+  flag : BOOLEAN;
+END_ENTITY;
+
+ENTITY new_entity;
+  y : STRING;
+END_ENTITY;
+
+ENTITY base_entity
+  ABSTRACT SUPERTYPE OF (ONEOF (sub_entity));
+  id : STRING;
+END_ENTITY;
+
+ENTITY sub_entity
+  SUBTYPE OF (base_entity);
+  x : STRING;
+END_ENTITY;
+
+ENTITY item;
+  label : STRING;
+  added_attr : BOOLEAN;
+  retyped : STRING;
+  optional_me : OPTIONAL STRING;
+  mandatory_me : REAL;
+  DERIVE cached : INTEGER := 2;
+  INVERSE children : SET [0:?] OF sub_entity FOR children_of;
+WHERE
+  wr_added : label <> '';
+  wr_changed : label <> 'b';
+END_ENTITY;
+
+FUNCTION added_func(a : INTEGER) : BOOLEAN;
+  RETURN (TRUE);
+END_FUNCTION;
+
+FUNCTION kept_func(a : REAL; c : REAL) : INTEGER;
+  RETURN (1);
+END_FUNCTION;
+
+PROCEDURE added_proc(a : INTEGER);
+  LOCAL z : INTEGER; END_LOCAL;
+END_PROCEDURE;
+
+PROCEDURE kept_proc(a : REAL; added : STRING);
+  LOCAL z : INTEGER; END_LOCAL;
+END_PROCEDURE;
+
+RULE added_rule FOR (item);
+  WHERE
+    r : TRUE;
+END_RULE;
+
+RULE kept_rule FOR (base_entity);
+  WHERE
+    r : label <> 'x';
+END_RULE;
+
+SUBTYPE_CONSTRAINT added_sc FOR item;
+  TOTAL_OVER (sub_entity);
+END_SUBTYPE_CONSTRAINT;
+
+SUBTYPE_CONSTRAINT kept_sc FOR base_entity;
+  TOTAL_OVER (sub_entity);
+END_SUBTYPE_CONSTRAINT;
+
+END_SCHEMA;

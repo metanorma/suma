@@ -8,7 +8,8 @@ module Suma
   module Cli
     class Compare < Thor
       desc "compare TRIAL_SCHEMA REFERENCE_SCHEMA",
-           "Compare EXPRESS schemas using eengine and generate Change YAML"
+           "Compare EXPRESS schemas (eengine or native) and generate " \
+           "Change YAML"
       long_desc <<~DESC
         Compare two EXPRESS schemas from different git branches/checkouts.
 
@@ -35,6 +36,10 @@ module Suma
       option :mode, type: :string, default: "resource",
                     enum: ["resource", "module"],
                     desc: "Schema comparison mode"
+      option :engine, type: :string, default: "auto",
+                      enum: %w[auto eengine native],
+                      desc: "Diff engine: auto (eengine when available, " \
+                            "else native), eengine, or native"
       option :trial_stepmod, type: :string,
                              desc: "Override auto-detected trial repo root"
       option :reference_stepmod, type: :string,
