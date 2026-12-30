@@ -13,11 +13,58 @@ module Suma
       @options = options
     end
 
+    ENGINE_VALUES = %w[auto eengine native].freeze
+
     def compare
       validate_inputs
+      return compare_native if resolved_engine == "native"
 
+      compare_with_eengine
+    end
+
+    private
+
+    # auto prefers eengine when the binary is available (and not disabled
+    # via EENGINE_DISABLED=true), otherwise falls back to the native diff.
+    def resolved_engine
+      @resolved_engine ||= begin
+        engine = (options[:engine] || "auto").to_s.downcase
+        unless ENGINE_VALUES.include?(engine)
+          raise ArgumentError,
+                "Unsupported engine: #{options[:engine]}. " \
+                "Use auto, eengine, or native."
+        end
+        resolve_engine_value(engine)
+      end
+    end
+
+    def resolve_engine_value(engine)
+      return engine unless engine == "auto"
+
+      Eengine::Wrapper.available? ? "eengine" : "native"
+    end
+
+    def compare_native
+      trial = Expressir::Express::Parser.from_file(trial_schema)
+      reference = Expressir::Express::Parser.from_file(reference_schema)
+      differ = NativeSchemaDiffer.new(
+        trial, reference, schema_name: extract_schema_name(trial_schema)
+      )
+      return nil unless differ.changed?
+
+      output_path = determine_output_path
+      change_schema = differ.diff(
+        version: options[:version],
+        existing_change_schema: existing_change_schema(output_path),
+      )
+      change_schema.to_file(output_path)
+      output_path
+    end
+
+    def compare_with_eengine
       trial_stepmod = options[:trial_stepmod] || detect_repo_root(trial_schema)
-      reference_stepmod = options[:reference_stepmod] || detect_repo_root(reference_schema)
+      reference_stepmod = options[:reference_stepmod] ||
+        detect_repo_root(reference_schema)
 
       out_dir = Dir.mktmpdir("eengine-compare-")
 
@@ -45,8 +92,6 @@ module Suma
       FileUtils.rm_rf(out_dir) if out_dir && File.directory?(out_dir)
     end
 
-    private
-
     def validate_inputs
       unless File.exist?(trial_schema)
         raise Suma::SchemaNotFoundError,
@@ -58,12 +103,13 @@ module Suma
               "Reference schema not found: #{reference_schema}"
       end
 
-      unless Eengine::Wrapper.available?
-        raise Suma::EengineNotAvailableError,
-              "eengine not found in PATH. Install from:\n  " \
-              "macOS: https://github.com/expresslang/homebrew-eengine\n  " \
-              "Linux: https://github.com/expresslang/eengine-releases"
-      end
+      return unless resolved_engine == "eengine"
+      return if Eengine::Wrapper.available?
+
+      raise Suma::EengineNotAvailableError,
+            "eengine not found in PATH. Install from:\n  " \
+            "macOS: https://github.com/expresslang/homebrew-eengine\n  " \
+            "Linux: https://github.com/expresslang/eengine-releases"
     end
 
     def detect_repo_root(schema_path)
@@ -84,21 +130,20 @@ module Suma
     def convert_to_change_yaml(xml_path, _out_dir)
       schema_name = extract_schema_name(trial_schema)
       output_path = determine_output_path
-
-      existing_schema = nil
-      if File.exist?(output_path)
-        require "expressir/changes"
-        existing_schema = Expressir::Changes::SchemaChange.from_file(output_path)
-      end
-
       converter = EengineConverter.new(schema_name, File.read(xml_path))
       change_schema = converter.convert(
         version: options[:version],
-        existing_change_schema: existing_schema,
+        existing_change_schema: existing_change_schema(output_path),
       )
-
       change_schema.to_file(output_path)
       output_path
+    end
+
+    def existing_change_schema(output_path)
+      return nil unless File.exist?(output_path)
+
+      require "expressir/changes"
+      Expressir::Changes::SchemaChange.from_file(output_path)
     end
 
     def extract_schema_name(path)

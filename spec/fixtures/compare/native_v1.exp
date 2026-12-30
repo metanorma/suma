@@ -1,0 +1,89 @@
+SCHEMA native_demo;
+
+CONSTANT
+  max_items : INTEGER := 10;
+  removed_const : INTEGER := 1;
+END_CONSTANT;
+
+TYPE old_type = STRING;
+END_TYPE;
+
+TYPE changed_type = INTEGER;
+END_TYPE;
+
+TYPE enum_changed = ENUMERATION OF (one);
+END_TYPE;
+
+TYPE removed_type = REAL;
+END_TYPE;
+
+TYPE where_type = REAL;
+WHERE
+  positive : SELF >= 0.0;
+END_TYPE;
+
+ENTITY stable_entity;
+  flag : BOOLEAN;
+END_ENTITY;
+
+ENTITY old_entity;
+  x : STRING;
+END_ENTITY;
+
+ENTITY base_entity;
+  id : STRING;
+END_ENTITY;
+
+ENTITY sub_entity
+  SUBTYPE OF (base_entity);
+  x : INTEGER;
+END_ENTITY;
+
+ENTITY item;
+  label : STRING;
+  retyped : INTEGER;
+  optional_me : STRING;
+  mandatory_me : OPTIONAL REAL;
+  removed_attr : BOOLEAN;
+  DERIVE cached : INTEGER := 1;
+  INVERSE children : SET [0:?] OF sub_entity FOR parent;
+WHERE
+  wr_removed : label <> '';
+  wr_changed : label <> 'a';
+END_ENTITY;
+
+FUNCTION old_func(a : INTEGER) : BOOLEAN;
+  RETURN (TRUE);
+END_FUNCTION;
+
+FUNCTION kept_func(a : INTEGER; b : STRING) : BOOLEAN;
+  RETURN (TRUE);
+END_FUNCTION;
+
+PROCEDURE old_proc(a : INTEGER);
+  LOCAL z : INTEGER; END_LOCAL;
+END_PROCEDURE;
+
+PROCEDURE kept_proc(a : INTEGER; removed : STRING);
+  LOCAL z : INTEGER; END_LOCAL;
+END_PROCEDURE;
+
+RULE old_rule FOR (item);
+  WHERE
+    r : TRUE;
+END_RULE;
+
+RULE kept_rule FOR (item);
+  WHERE
+    r : label <> '';
+END_RULE;
+
+SUBTYPE_CONSTRAINT old_sc FOR item;
+  TOTAL_OVER (sub_entity);
+END_SUBTYPE_CONSTRAINT;
+
+SUBTYPE_CONSTRAINT kept_sc FOR item;
+  TOTAL_OVER (sub_entity);
+END_SUBTYPE_CONSTRAINT;
+
+END_SCHEMA;

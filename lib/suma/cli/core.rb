@@ -198,7 +198,8 @@ module Suma
       end
 
       desc "compare TRIAL_SCHEMA REFERENCE_SCHEMA",
-           "Compare EXPRESS schemas using eengine and generate Change YAML"
+           "Compare EXPRESS schemas (eengine or native) and generate " \
+           "Change YAML"
       def compare(_trial_schema, _reference_schema)
         Cli::Compare.start
       end
